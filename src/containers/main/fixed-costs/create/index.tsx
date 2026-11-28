@@ -220,7 +220,7 @@ export default function FixedCostCreate() {
             <input
               type="number"
               step="1"
-              min="0.01"
+              min="1"
               placeholder="e.g. 50000"
               className={`common-input ${errors.amount ? "border-red-500 focus:border-red-500" : ""}`}
               {...register("amount", {

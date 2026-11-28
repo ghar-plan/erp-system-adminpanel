@@ -9,6 +9,20 @@ import { TransactionStatus } from "@/utils/helpers/models/cashflow/cashflow.dto"
 import { useAppSelector } from "@/store/hooks";
 import { getLoggedInUserDisplayName } from "@/utils/helpers/common/logged-in-user";
 
+const INSTALLMENT_OPTIONS = [
+  "1st Installment",
+  "2nd Installment",
+  "3rd Installment",
+  "4th Installment",
+  "5th Installment",
+  "6th Installment",
+  "7th Installment",
+  "8th Installment",
+  "9th Installment",
+  "10th Installment",
+  "Final Payment",
+];
+
 interface CashInFormInputs {
   projectId: string;
   installment: string;
@@ -60,6 +74,12 @@ export default function CashInForm({
     },
   });
 
+  const currentInstallment = watch("installment");
+  const installmentOptions =
+    currentInstallment && !INSTALLMENT_OPTIONS.includes(currentInstallment)
+      ? [currentInstallment, ...INSTALLMENT_OPTIONS]
+      : INSTALLMENT_OPTIONS;
+
   React.useEffect(() => {
     if (editData) {
       reset({
@@ -107,6 +127,22 @@ export default function CashInForm({
 
       <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-5">
         <div>
+          <label className="mb-2 block ui-form-label">
+            Date <span className="text-red-500">*</span>
+          </label>
+          <input
+            type="date"
+            className={`common-input ${errors.entryDate ? "border-red-500 focus:border-red-500" : ""}`}
+            {...register("entryDate", { required: "Date is required" })}
+          />
+          {errors.entryDate && (
+            <p className="mt-1 text-xs text-danger-text font-semibold">
+              {errors.entryDate.message}
+            </p>
+          )}
+        </div>
+
+        <div>
           <label className="mb-2 block ui-form-label">SELECT PROJECT</label>
           <select
             className="common-input cursor-pointer"
@@ -128,14 +164,19 @@ export default function CashInForm({
 
         <div>
           <label className="mb-2 block ui-form-label">SELECT INSTALLMENT</label>
-          <input
-            type="text"
-            placeholder="e.g. 1st Installment (Booking)"
-            className="common-input"
+          <select
+            className="common-input cursor-pointer"
             {...register("installment", {
               required: "Installment is required",
             })}
-          />
+          >
+            <option value="">Select Installment</option>
+            {installmentOptions.map((opt) => (
+              <option key={opt} value={opt}>
+                {opt}
+              </option>
+            ))}
+          </select>
           {errors.installment && (
             <p className="mt-1 text-xs text-danger-text font-semibold">
               {errors.installment.message}
@@ -168,6 +209,7 @@ export default function CashInForm({
           watch={watch}
           setValue={setValue}
           narrow
+          hideDate
         />
 
         <div className="flex gap-3">

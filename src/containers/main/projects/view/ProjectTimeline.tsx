@@ -16,6 +16,7 @@ type TimelineProps = {
   cashflowsOut?: any[];
   paymentPlan?: string | null;
   markupPercentage?: number | string | null;
+  amount?: number | string | null;
 };
 
 type TimelineEvent = {
@@ -168,6 +169,7 @@ export default function ProjectTimeline({
   cashflowsOut = [],
   paymentPlan,
   markupPercentage,
+  amount,
 }: TimelineProps) {
   const { fetchCommentsPage } = useComments();
   const [comments, setComments] = useState<any[]>([]);
@@ -271,6 +273,11 @@ export default function ProjectTimeline({
   // Total Cost = Total Cash Out + Credit/Partial Payments
   const totalCost = Math.round(totalOut + creditPartialPayments);
 
+  const isLumpSum = paymentPlan === PaymentPlan.LUMP_SUM;
+  const decidedAmount = Number(amount || 0);
+  const lumpSumRemaining = Math.max(0, decidedAmount - totalIn);
+  const lumpSumOverpaid = Math.max(0, totalIn - decidedAmount);
+
   const isCostPlus = paymentPlan === PaymentPlan.MARKUP;
   const marginRate = Number(markupPercentage);
   const profit =
@@ -300,7 +307,49 @@ export default function ProjectTimeline({
         </p>
       </div>
 
-      <div className={`grid grid-cols-1 ${summaryCols} gap-3 mt-5`}>
+      {isLumpSum ? (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-5">
+          <div className="rounded-xl border border-border-main bg-panel-bg p-4">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+              Lump Sum Amount (Decided)
+            </p>
+            <p className="text-lg font-bold text-foreground mt-1">
+              {formatMoney(decidedAmount)}
+            </p>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Total agreed project amount
+            </p>
+          </div>
+          <div className="rounded-xl border border-border-main bg-panel-bg p-4">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+              Received From Client
+            </p>
+            <p className="text-lg font-bold text-success-text mt-1">
+              {formatMoney(totalIn)}
+            </p>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              {cashflowsIn.length} installment{cashflowsIn.length === 1 ? "" : "s"} received
+            </p>
+          </div>
+          <div className="rounded-xl border border-border-main bg-panel-bg p-4">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+              Amount Left
+            </p>
+            <p className="text-lg font-bold text-warning-text mt-1">
+              {formatMoney(lumpSumRemaining)}
+            </p>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              {lumpSumOverpaid > 0
+                ? `Overpaid by ${formatMoney(lumpSumOverpaid)}`
+                : lumpSumRemaining === 0 && decidedAmount > 0
+                  ? "Fully received"
+                  : "Remaining to receive"}
+            </p>
+          </div>
+        </div>
+      ) : null}
+
+      <div className={`grid grid-cols-1 ${summaryCols} gap-3 ${isLumpSum ? "mt-3" : "mt-5"}`}>
         <button
           type="button"
           onClick={() => showEntries("in")}

@@ -8,6 +8,9 @@ import {
   ReceiptText,
   Eye,
   Search,
+  FileText,
+  Share2,
+  Loader2,
 } from "lucide-react";
 import PurchaseLedger from "./purchase-ledger";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -27,15 +30,25 @@ import {
 import { siteRoutes } from "@/utils/helpers/enums/routes.enum";
 import { CanIf } from "@/components/auth/Can";
 import { PERMISSIONS } from "@/utils/helpers/permissions/permission-constants";
+import {
+  downloadLedgerPdf,
+  sanitizePdfFileName,
+  shareLedgerPdf,
+} from "@/utils/helpers/models/ledger/ledger-pdf";
 
 interface LedgerEntry {
   id: string;
+  saleId?: string;
+  entryType?: "SALE" | "PAYMENT";
   date: string;
   customerName: string | null;
   customerTypeName?: string | null;
   telephone: string | null;
   productName: string;
+  particulars?: string;
   quantity: number;
+  cashOut?: number;
+  cashIn?: number;
   amount: number;
   payment: number;
   balance: number;
@@ -105,6 +118,8 @@ export default function CustomerLedger() {
     useState<LedgerCustomerType | null>(null);
   const [loading, setLoading] = useState(false);
   const [hasQueried, setHasQueried] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
+  const [sharingPdf, setSharingPdf] = useState(false);
 
   useEffect(() => {
     if (!canSales) return;
@@ -239,10 +254,56 @@ export default function CustomerLedger() {
 
   const isAllCustomers = !selectedCustomerTypeId;
   const titleName = isAllCustomers
-    ? "All"
+    ? "All Customers & Pickup Points"
     : ledgerCustomerType?.name ||
       customerTypes.find((ct) => ct.id === selectedCustomerTypeId)?.name ||
       "Customer / Pickup Point";
+
+  const buildPdfParams = () => {
+    const params: Record<string, any> = {};
+    if (selectedCustomerTypeId) params.customerTypeId = selectedCustomerTypeId;
+    if (startDate) params.startDate = startDate;
+    if (endDate) params.endDate = endDate;
+    if (sourcePayment) params.sourcePayment = sourcePayment;
+    return params;
+  };
+
+  const buildPdfFileName = () => {
+    const dateStr = new Date().toISOString().split("T")[0].replace(/-/g, "_");
+    return `Ledger_${sanitizePdfFileName(titleName)}_${dateStr}.pdf`;
+  };
+
+  const handleDownloadPdf = async () => {
+    setExportingPdf(true);
+    try {
+      await downloadLedgerPdf({
+        endpoint: Sales_APIS.exportLedgerPdfUrl(),
+        params: buildPdfParams(),
+        fileName: buildPdfFileName(),
+      });
+    } finally {
+      setExportingPdf(false);
+    }
+  };
+
+  const handleSharePdf = async () => {
+    setSharingPdf(true);
+    try {
+      const periodText =
+        startDate || endDate
+          ? `${startDate || "Start"} to ${endDate || "Present"}`
+          : "All Dates";
+      await shareLedgerPdf({
+        endpoint: Sales_APIS.exportLedgerPdfUrl(),
+        params: buildPdfParams(),
+        fileName: buildPdfFileName(),
+        shareTitle: `Ledger Statement — ${titleName}`,
+        shareText: `Ledger Statement for ${titleName} (${periodText})\nTotal Billed: ${formatMoney(summary.totalAmount)}\nCash In: ${formatMoney(summary.totalPayment)}\nClosing Balance: ${formatMoney(summary.totalBalance)}`,
+      });
+    } finally {
+      setSharingPdf(false);
+    }
+  };
 
   return (
     <div className="space-y-6 animate-fade-in pb-10">
@@ -397,25 +458,54 @@ export default function CustomerLedger() {
 
       {hasQueried ? (
         <>
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <BookOpen size={16} className="text-primary" />
-            <span>
-              {isAllCustomers ? (
-                <>
-                  All customers and pickup points
-                </>
-              ) : (
-                <>
-                  Ledger for{" "}
-                  <span className="font-semibold text-foreground">
-                    {titleName}
-                  </span>
-                  {ledgerCustomerType?.category
-                    ? ` · ${customerTypeCategoryLabel(ledgerCustomerType.category)}`
-                    : ""}
-                </>
-              )}
-            </span>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <BookOpen size={16} className="text-primary" />
+              <span>
+                {isAllCustomers ? (
+                  <>All customers and pickup points</>
+                ) : (
+                  <>
+                    Ledger for{" "}
+                    <span className="font-semibold text-foreground">
+                      {titleName}
+                    </span>
+                    {ledgerCustomerType?.category
+                      ? ` · ${customerTypeCategoryLabel(ledgerCustomerType.category)}`
+                      : ""}
+                  </>
+                )}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="secondary"
+                onClick={handleDownloadPdf}
+                disabled={exportingPdf || sharingPdf || loading}
+                className="h-9 text-xs px-4 font-semibold !py-0"
+              >
+                {exportingPdf ? (
+                  <Loader2 size={14} className="mr-1.5 animate-spin" />
+                ) : (
+                  <FileText size={14} className="mr-1.5" />
+                )}
+                Export PDF
+              </Button>
+              <Button
+                variant="primary"
+                onClick={handleSharePdf}
+                disabled={exportingPdf || sharingPdf || loading}
+                className="h-9 text-xs px-4 font-semibold !py-0"
+              >
+                {sharingPdf ? (
+                  <Loader2 size={14} className="mr-1.5 animate-spin" />
+                ) : (
+                  <Share2 size={14} className="mr-1.5" />
+                )}
+                Share Ledger
+              </Button>
+            </div>
           </div>
 
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -434,7 +524,7 @@ export default function CustomerLedger() {
               <div className="flex items-center gap-2 text-muted-foreground mb-2">
                 <Banknote size={16} />
                 <span className="text-[10px] font-bold uppercase tracking-wider">
-                  Total Amount
+                  Cash Out (Billed)
                 </span>
               </div>
               <p className="text-2xl font-bold text-foreground">
@@ -445,10 +535,10 @@ export default function CustomerLedger() {
               <div className="flex items-center gap-2 text-muted-foreground mb-2">
                 <Banknote size={16} />
                 <span className="text-[10px] font-bold uppercase tracking-wider">
-                  Total Paid
+                  Cash In (Paid)
                 </span>
               </div>
-              <p className="text-2xl font-bold text-foreground">
+              <p className="text-2xl font-bold text-success-text">
                 {formatMoney(summary.totalPayment)}
               </p>
             </div>
@@ -456,7 +546,7 @@ export default function CustomerLedger() {
               <div className="flex items-center gap-2 text-muted-foreground mb-2">
                 <Scale size={16} />
                 <span className="text-[10px] font-bold uppercase tracking-wider">
-                  Outstanding
+                  Closing Balance
                 </span>
               </div>
               <p className="text-2xl font-bold text-foreground">
@@ -475,112 +565,88 @@ export default function CustomerLedger() {
                         <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider whitespace-nowrap">
                           Date
                         </th>
-                        {isAllCustomers ? (
-                          <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider whitespace-nowrap">
-                            Customer / Pickup Point
-                          </th>
-                        ) : null}
-                        <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider whitespace-nowrap">
-                          Customer
-                        </th>
-                        <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider whitespace-nowrap">
-                          Products
+                        <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider">
+                          Particulars
                         </th>
                         <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider whitespace-nowrap text-right">
-                          Qty
+                          Cash Out (Billed)
                         </th>
                         <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider whitespace-nowrap text-right">
-                          Amount
-                        </th>
-                        <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider whitespace-nowrap text-right">
-                          Payment
+                          Cash In (Paid)
                         </th>
                         <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider whitespace-nowrap text-right">
                           Balance
                         </th>
-                        <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider whitespace-nowrap text-right">
-                          Running Bal.
-                        </th>
-                        <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider whitespace-nowrap">
-                          Source
-                        </th>
-                        <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider whitespace-nowrap">
+                        <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider whitespace-nowrap text-center">
                           Actions
                         </th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border-main bg-card text-foreground">
-                      {entries.map((entry) => (
-                        <tr
-                          key={entry.id}
-                          className="hover:bg-muted-foreground/5 transition-colors"
-                        >
-                          <td className="px-4 py-3 text-sm whitespace-nowrap">
-                            {formatDate(entry.date)}
-                          </td>
-                          {isAllCustomers ? (
-                            <td className="px-4 py-3 text-sm font-semibold whitespace-nowrap">
-                              {entry.customerTypeName || "--"}
+                      {entries.map((entry) => {
+                        const cashOutVal = Number(
+                          entry.cashOut ?? entry.amount ?? 0,
+                        );
+                        const cashInVal = Number(
+                          entry.cashIn ?? entry.payment ?? 0,
+                        );
+                        return (
+                          <tr
+                            key={entry.id}
+                            className="hover:bg-muted-foreground/5 transition-colors"
+                          >
+                            <td className="px-4 py-3 text-sm whitespace-nowrap">
+                              {formatDate(entry.date)}
                             </td>
-                          ) : null}
-                          <td className="px-4 py-3 text-sm">
-                            <p className="font-semibold">
-                              {entry.customerName || "--"}
-                            </p>
-                            {entry.telephone ? (
-                              <p className="text-xs text-muted-foreground">
-                                {entry.telephone}
-                              </p>
-                            ) : null}
-                          </td>
-                          <td className="px-4 py-3 text-sm max-w-[220px]">
-                            <span
-                              className="line-clamp-2"
-                              title={entry.productName}
-                            >
-                              {entry.productName || "--"}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3 text-sm text-right font-mono">
-                            {entry.quantity ?? "--"}
-                          </td>
-                          <td className="px-4 py-3 text-sm text-right font-mono font-semibold">
-                            {formatMoney(entry.amount)}
-                          </td>
-                          <td className="px-4 py-3 text-sm text-right font-mono">
-                            {formatMoney(entry.payment)}
-                          </td>
-                          <td className="px-4 py-3 text-sm text-right font-mono">
-                            {formatMoney(entry.balance)}
-                          </td>
-                          <td className="px-4 py-3 text-sm text-right font-mono font-bold">
-                            {formatMoney(entry.runningBalance)}
-                          </td>
-                          <td className="px-4 py-3 text-sm whitespace-nowrap">
-                            {entry.sourcePayment || "--"}
-                          </td>
-                          <td className="px-4 py-3 whitespace-nowrap">
-                            <CanIf
-                              permissions={[
-                                PERMISSIONS.LEDGER_SALES,
-                                PERMISSIONS.SALES_READ,
-                              ]}
-                              mode="any"
-                            >
-                              <Link
-                                to={siteRoutes.salesView.replace(
-                                  ":id",
-                                  entry.id,
-                                )}
-                                className="btn-action-edit"
-                                title="View sale"
+                            <td className="px-4 py-3 text-sm">
+                              <div className="flex flex-wrap items-center gap-2">
+                                {isAllCustomers && entry.customerTypeName ? (
+                                  <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-primary/10 text-primary">
+                                    {entry.customerTypeName}
+                                  </span>
+                                ) : null}
+                                <span className="font-medium text-foreground">
+                                  {entry.particulars || entry.productName || "--"}
+                                </span>
+                              </div>
+                              {entry.telephone ? (
+                                <p className="text-xs text-muted-foreground mt-0.5">
+                                  {entry.telephone}
+                                </p>
+                              ) : null}
+                            </td>
+                            <td className="px-4 py-3 text-sm text-right font-mono font-semibold text-warning-text whitespace-nowrap">
+                              {cashOutVal > 0 ? formatMoney(cashOutVal) : "--"}
+                            </td>
+                            <td className="px-4 py-3 text-sm text-right font-mono font-semibold text-success-text whitespace-nowrap">
+                              {cashInVal > 0 ? formatMoney(cashInVal) : "--"}
+                            </td>
+                            <td className="px-4 py-3 text-sm text-right font-mono font-bold whitespace-nowrap">
+                              {formatMoney(entry.runningBalance)}
+                            </td>
+                            <td className="px-4 py-3 whitespace-nowrap text-center">
+                              <CanIf
+                                permissions={[
+                                  PERMISSIONS.LEDGER_SALES,
+                                  PERMISSIONS.SALES_READ,
+                                ]}
+                                mode="any"
                               >
-                                <Eye size={16} />
-                              </Link>
-                            </CanIf>
-                          </td>
-                        </tr>
-                      ))}
+                                <Link
+                                  to={siteRoutes.salesView.replace(
+                                    ":id",
+                                    entry.saleId || entry.id,
+                                  )}
+                                  className="btn-action-edit inline-flex"
+                                  title="View sale"
+                                >
+                                  <Eye size={16} />
+                                </Link>
+                              </CanIf>
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>

@@ -27,6 +27,8 @@ interface PaymentDetailsFieldsProps {
   setValue: UseFormSetValue<any>;
   narrow?: boolean;
   isCashOut?: boolean;
+  hidePaymentSource?: boolean;
+  hideDate?: boolean;
   totalAmount?: number;
 }
 
@@ -115,6 +117,8 @@ export default function PaymentDetailsFields({
   setValue,
   narrow = false,
   isCashOut = false,
+  hidePaymentSource = false,
+  hideDate = false,
   totalAmount = 0,
 }: PaymentDetailsFieldsProps) {
   const storeUser = useAppSelector((state) => state.sharedReducer.userData);
@@ -140,7 +144,7 @@ export default function PaymentDetailsFields({
 
   // Auto calculate remainingAmount and suggest status when paidAmount or totalAmount or paymentSource changes for Cash Out
   useEffect(() => {
-    if (!isCashOut) return;
+    if (!isCashOut || hidePaymentSource) return;
 
     if (paymentSource === CashOutPaymentSource.PARTIAL) {
       const paid = Number(paidAmount) || 0;
@@ -166,7 +170,7 @@ export default function PaymentDetailsFields({
       setValue("remainingAmount", "0");
       setValue("status", TransactionStatus.RESOLVED);
     }
-  }, [paymentSource, paidAmount, totalAmount, isCashOut, setValue]);
+  }, [paymentSource, paidAmount, totalAmount, isCashOut, hidePaymentSource, setValue]);
 
   const handleReceiptChange = async (
     e: React.ChangeEvent<HTMLInputElement>,
@@ -205,21 +209,23 @@ export default function PaymentDetailsFields({
   return (
     <>
       <div className={`grid gap-5 grid-cols-1 ${narrow ? "" : "md:grid-cols-2"}`}>
-        <div>
-          <label className="mb-2 block ui-form-label">
-            Date <span className="text-red-500">*</span>
-          </label>
-          <input
-            type="date"
-            className={`common-input ${errors.entryDate ? "border-red-500 focus:border-red-500" : ""}`}
-            {...register("entryDate", { required: "Date is required" })}
-          />
-          {getErrorMessage(errors.entryDate) && (
-            <p className="mt-1 text-xs text-danger-text font-semibold">
-              {getErrorMessage(errors.entryDate)}
-            </p>
-          )}
-        </div>
+        {!hideDate && (
+          <div>
+            <label className="mb-2 block ui-form-label">
+              Date <span className="text-red-500">*</span>
+            </label>
+            <input
+              type="date"
+              className={`common-input ${errors.entryDate ? "border-red-500 focus:border-red-500" : ""}`}
+              {...register("entryDate", { required: "Date is required" })}
+            />
+            {getErrorMessage(errors.entryDate) && (
+              <p className="mt-1 text-xs text-danger-text font-semibold">
+                {getErrorMessage(errors.entryDate)}
+              </p>
+            )}
+          </div>
+        )}
 
         <div>
           <label className="mb-2 block ui-form-label">
@@ -248,46 +254,48 @@ export default function PaymentDetailsFields({
         </div>
       </div>
 
-      <div>
-        <label className="mb-2 block ui-form-label">
-          Source of Payment <span className="text-red-500">*</span>
-        </label>
-        <select
-          className={`common-input cursor-pointer ${errors.paymentSource ? "border-red-500 focus:border-red-500" : ""}`}
-          {...register("paymentSource", {
-            required: "Source of Payment is required",
-            onChange: (e) => {
-              const val = e.target.value;
-              if (val !== PaymentSource.CHEQUE) {
-                setValue("chequeNo", "");
-              }
-              if (val !== PaymentSource.ONLINE_TRANSFER) {
-                setValue("transactionId", "");
-              }
-              if (val !== CashOutPaymentSource.PARTIAL) {
-                setValue("paidAmount", "");
-              }
-            },
-          })}
-        >
-          <option value="" disabled>
-            Select Source of Payment
-          </option>
-          {paymentOptions.map((source) => (
-            <option key={source} value={source}>
-              {source}
+      {!hidePaymentSource && (
+        <div>
+          <label className="mb-2 block ui-form-label">
+            Source of Payment <span className="text-red-500">*</span>
+          </label>
+          <select
+            className={`common-input cursor-pointer ${errors.paymentSource ? "border-red-500 focus:border-red-500" : ""}`}
+            {...register("paymentSource", {
+              required: "Source of Payment is required",
+              onChange: (e) => {
+                const val = e.target.value;
+                if (val !== PaymentSource.CHEQUE) {
+                  setValue("chequeNo", "");
+                }
+                if (val !== PaymentSource.ONLINE_TRANSFER) {
+                  setValue("transactionId", "");
+                }
+                if (val !== CashOutPaymentSource.PARTIAL) {
+                  setValue("paidAmount", "");
+                }
+              },
+            })}
+          >
+            <option value="" disabled>
+              Select Source of Payment
             </option>
-          ))}
-        </select>
-        {getErrorMessage(errors.paymentSource) && (
-          <p className="mt-1 text-xs text-danger-text font-semibold">
-            {getErrorMessage(errors.paymentSource)}
-          </p>
-        )}
-      </div>
+            {paymentOptions.map((source) => (
+              <option key={source} value={source}>
+                {source}
+              </option>
+            ))}
+          </select>
+          {getErrorMessage(errors.paymentSource) && (
+            <p className="mt-1 text-xs text-danger-text font-semibold">
+              {getErrorMessage(errors.paymentSource)}
+            </p>
+          )}
+        </div>
+      )}
 
       {/* When Partial is selected in Cash Out */}
-      {isCashOut && paymentSource === CashOutPaymentSource.PARTIAL && (
+      {!hidePaymentSource && isCashOut && paymentSource === CashOutPaymentSource.PARTIAL && (
         <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 space-y-4 animate-fade-in">
           <div className="flex items-center gap-2 text-amber-700 dark:text-amber-300 font-bold text-xs uppercase tracking-wide">
             <Clock size={16} />
@@ -365,7 +373,7 @@ export default function PaymentDetailsFields({
       )}
 
       {/* When Credit is selected in Cash Out */}
-      {isCashOut && paymentSource === CashOutPaymentSource.CREDIT && (
+      {!hidePaymentSource && isCashOut && paymentSource === CashOutPaymentSource.CREDIT && (
         <div className="p-3.5 rounded-xl bg-blue-500/10 border border-blue-500/20 text-xs text-blue-700 dark:text-blue-300 flex items-start gap-2.5 animate-fade-in">
           <AlertCircle size={17} className="shrink-0 mt-0.5" />
           <div>

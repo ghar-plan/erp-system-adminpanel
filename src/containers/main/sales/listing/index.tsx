@@ -37,6 +37,23 @@ import { PERMISSIONS } from "@/utils/helpers/permissions/permission-constants";
 import { siteRoutes } from "@/utils/helpers/enums/routes.enum";
 import { isErpAdminEmail } from "@/utils/helpers/permissions/erp-admin-access";
 import useStore from "@/hooks/useStore";
+import ProductSearchSelect from "@/components/ui/ProductSearchSelect";
+import { loadGharplansProductOptions } from "@/utils/helpers/models/product-sku-options";
+
+type SalesViewMode = "all" | "brand" | "product";
+
+interface BreakdownRow {
+  key: string;
+  brandId: string | null;
+  brandName: string;
+  productId?: string;
+  productName?: string;
+  salesCount: number;
+  totalQuantity: number;
+  totalSales: number;
+  totalCost: number;
+  profit: number;
+}
 
 interface SaleFilters {
   search: string;
@@ -44,6 +61,8 @@ interface SaleFilters {
   sourcePayment: string;
   status: string;
   brandId: string;
+  productId: string;
+  productName: string;
   supplierName: string;
   outstandingOnly: boolean;
   startDate: string;
@@ -58,6 +77,8 @@ const emptyFilters: SaleFilters = {
   sourcePayment: "",
   status: "",
   brandId: "",
+  productId: "",
+  productName: "",
   supplierName: "",
   outstandingOnly: false,
   startDate: "",
@@ -71,6 +92,8 @@ const filtersFromSearchParams = (searchParams: URLSearchParams): SaleFilters => 
   sourcePayment: searchParams.get("sourcePayment") || "",
   status: searchParams.get("status") || "",
   brandId: searchParams.get("brandId") || "",
+  productId: searchParams.get("productId") || "",
+  productName: searchParams.get("productName") || "",
   supplierName: searchParams.get("supplierName") || "",
   outstandingOnly:
     searchParams.get("outstandingOnly") === "true" ||
@@ -85,8 +108,15 @@ export default function SalesListing() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { hasPermission } = usePermissions();
   const { getUser } = useStore();
-  const { getSales, getSalesSummary, deleteSale, getCustomerTypes, getBrands, getVendors } =
-    useSales();
+  const {
+    getSales,
+    getSalesSummary,
+    getSalesBreakdown,
+    deleteSale,
+    getCustomerTypes,
+    getBrands,
+    getVendors,
+  } = useSales();
   const canView = hasPermission(PERMISSIONS.SALES_READ);
   const canUpdate = hasPermission(PERMISSIONS.SALES_UPDATE);
   const canDelete =
@@ -95,6 +125,11 @@ export default function SalesListing() {
   const showActions = canView || canUpdate || canDelete;
 
   const [sales, setSales] = useState<Sale[]>([]);
+  const [breakdownRows, setBreakdownRows] = useState<BreakdownRow[]>([]);
+  const [viewMode, setViewMode] = useState<SalesViewMode>(() => {
+    const param = searchParams.get("view");
+    return param === "brand" || param === "product" ? param : "all";
+  });
   const [totalElements, setTotalElements] = useState(0);
   const [figures, setFigures] = useState<{
     startDate: string | null;
@@ -132,11 +167,16 @@ export default function SalesListing() {
   //   );
   // };
 
-  const syncUrl = (next: SaleFilters) => {
+  const syncUrl = (next: SaleFilters, nextView: SalesViewMode = viewMode) => {
     const params = new URLSearchParams();
+    if (nextView !== "all") params.set("view", nextView);
     if (next.sourcePayment) params.set("sourcePayment", next.sourcePayment);
     if (next.status) params.set("status", next.status);
     if (next.brandId) params.set("brandId", next.brandId);
+    if (next.productId) {
+      params.set("productId", next.productId);
+      if (next.productName) params.set("productName", next.productName);
+    }
     if (next.supplierName) params.set("supplierName", next.supplierName);
     if (next.outstandingOnly) params.set("outstandingOnly", "true");
     if (next.startDate) params.set("startDate", next.startDate);
@@ -145,11 +185,8 @@ export default function SalesListing() {
     setSearchParams(params, { replace: true });
   };
 
-  const fetchSales = (currentFilters: SaleFilters) => {
-    const queryParams: any = {
-      limit: currentFilters.limit,
-      offset: (currentFilters.page - 1) * currentFilters.limit,
-    };
+  const buildFilterQueryParams = (currentFilters: SaleFilters) => {
+    const queryParams: any = {};
     if (currentFilters.search) queryParams.search = currentFilters.search;
     if (currentFilters.customerTypeId)
       queryParams.customerTypeId = currentFilters.customerTypeId;
@@ -157,14 +194,34 @@ export default function SalesListing() {
       queryParams.sourcePayment = currentFilters.sourcePayment;
     if (currentFilters.status) queryParams.entryStatus = currentFilters.status;
     if (currentFilters.brandId) queryParams.brandId = currentFilters.brandId;
+    if (currentFilters.productId)
+      queryParams.productId = currentFilters.productId;
     if (currentFilters.supplierName)
       queryParams.supplierName = currentFilters.supplierName;
     if (currentFilters.outstandingOnly) queryParams.outstandingOnly = "true";
     if (currentFilters.startDate) queryParams.startDate = currentFilters.startDate;
     if (currentFilters.endDate) queryParams.endDate = currentFilters.endDate;
+    return queryParams;
+  };
 
-    getSales(setSales, queryParams, setTotalElements);
-    getSalesSummary(queryParams).then((summary) => setFigures(summary));
+  const fetchSales = (
+    currentFilters: SaleFilters,
+    targetView: SalesViewMode = viewMode,
+  ) => {
+    const filterParams = buildFilterQueryParams(currentFilters);
+    const listParams = {
+      ...filterParams,
+      limit: currentFilters.limit,
+      offset: (currentFilters.page - 1) * currentFilters.limit,
+    };
+
+    getSales(setSales, listParams, setTotalElements);
+    getSalesSummary(filterParams).then((summary) => setFigures(summary));
+    if (targetView !== "all") {
+      getSalesBreakdown({ ...filterParams, groupBy: targetView }).then((rows) =>
+        setBreakdownRows(rows),
+      );
+    }
   };
 
   useEffect(() => {
@@ -173,14 +230,22 @@ export default function SalesListing() {
     getVendors(setVendors);
     const initial = filtersFromSearchParams(searchParams);
     setFilters(initial);
-    fetchSales(initial);
+    fetchSales(initial, viewMode);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const applyFilters = (next: SaleFilters) => {
+  const applyFilters = (
+    next: SaleFilters,
+    nextView: SalesViewMode = viewMode,
+  ) => {
     setFilters(next);
-    syncUrl(next);
-    fetchSales(next);
+    setViewMode(nextView);
+    syncUrl(next, nextView);
+    fetchSales(next, nextView);
+  };
+
+  const handleViewModeChange = (nextView: SalesViewMode) => {
+    applyFilters({ ...filters, search: searchVal, page: 1 }, nextView);
   };
 
   const handleApplyFilters = () => {
@@ -361,64 +426,89 @@ export default function SalesListing() {
         </div>
       </div>
 
-      {/* Quick follow-up chips */}
-      <div className="flex flex-wrap items-center gap-2 animate-fade-in">
-        <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mr-1">
-          Quick:
-        </span>
-        <button
-          type="button"
-          onClick={() =>
-            applyQuickFilter({
-              sourcePayment: CashOutPaymentSource.CREDIT,
-              outstandingOnly: false,
-            })
-          }
-          className={`px-3 py-1.5 rounded-md text-xs font-bold border transition-all cursor-pointer ${
-            isCreditQuick
-              ? "bg-danger-bg text-danger-text border-panel-border"
-              : "bg-card text-foreground border-border-main hover:bg-muted-foreground/5"
-          }`}
-        >
-          Credit Sales
-        </button>
-        <button
-          type="button"
-          onClick={() =>
-            applyQuickFilter({
-              outstandingOnly: true,
-              sourcePayment: "",
-            })
-          }
-          className={`px-3 py-1.5 rounded-md text-xs font-bold border transition-all cursor-pointer ${
-            isOutstandingQuick
-              ? "bg-warning-bg text-warning-text border-panel-border"
-              : "bg-card text-foreground border-border-main hover:bg-muted-foreground/5"
-          }`}
-        >
-          Outstanding Balance
-        </button>
-        <button
-          type="button"
-          onClick={() =>
-            applyQuickFilter({
-              sourcePayment: CashOutPaymentSource.PARTIAL,
-              outstandingOnly: false,
-            })
-          }
-          className={`px-3 py-1.5 rounded-md text-xs font-bold border transition-all cursor-pointer ${
-            filters.sourcePayment === CashOutPaymentSource.PARTIAL &&
-            !filters.outstandingOnly
-              ? "bg-warning-bg text-warning-text border-panel-border"
-              : "bg-card text-foreground border-border-main hover:bg-muted-foreground/5"
-          }`}
-        >
-          Partial Payments
-        </button>
+      {/* Quick follow-up chips & view switcher */}
+      <div className="flex flex-wrap items-center justify-between gap-3 animate-fade-in">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mr-1">
+            Quick:
+          </span>
+          <button
+            type="button"
+            onClick={() =>
+              applyQuickFilter({
+                sourcePayment: CashOutPaymentSource.CREDIT,
+                outstandingOnly: false,
+              })
+            }
+            className={`px-3 py-1.5 rounded-md text-xs font-bold border transition-all cursor-pointer ${
+              isCreditQuick
+                ? "bg-danger-bg text-danger-text border-panel-border"
+                : "bg-card text-foreground border-border-main hover:bg-muted-foreground/5"
+            }`}
+          >
+            Credit Sales
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              applyQuickFilter({
+                outstandingOnly: true,
+                sourcePayment: "",
+              })
+            }
+            className={`px-3 py-1.5 rounded-md text-xs font-bold border transition-all cursor-pointer ${
+              isOutstandingQuick
+                ? "bg-warning-bg text-warning-text border-panel-border"
+                : "bg-card text-foreground border-border-main hover:bg-muted-foreground/5"
+            }`}
+          >
+            Outstanding Balance
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              applyQuickFilter({
+                sourcePayment: CashOutPaymentSource.PARTIAL,
+                outstandingOnly: false,
+              })
+            }
+            className={`px-3 py-1.5 rounded-md text-xs font-bold border transition-all cursor-pointer ${
+              filters.sourcePayment === CashOutPaymentSource.PARTIAL &&
+              !filters.outstandingOnly
+                ? "bg-warning-bg text-warning-text border-panel-border"
+                : "bg-card text-foreground border-border-main hover:bg-muted-foreground/5"
+            }`}
+          >
+            Partial Payments
+          </button>
+        </div>
+
+        <div className="inline-flex items-center rounded-lg border border-border-main bg-card p-1 gap-1">
+          {(
+            [
+              { key: "all", label: "All Sales" },
+              { key: "brand", label: "Brand-wise" },
+              { key: "product", label: "Product-wise" },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => handleViewModeChange(tab.key)}
+              className={`px-3 py-1.5 rounded-md text-xs font-bold transition-all cursor-pointer ${
+                viewMode === tab.key
+                  ? "bg-primary text-white shadow-xs"
+                  : "text-muted-foreground hover:text-foreground hover:bg-muted-foreground/5"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Filters */}
-      <div className="bg-muted-foreground/5 border border-border-main p-4 rounded-xl animate-fade-in shadow-xs flex flex-wrap items-end justify-start md:justify-end gap-3 w-full">
+      <div className="relative z-20 bg-muted-foreground/5 border border-border-main p-4 rounded-xl animate-fade-in shadow-xs flex flex-wrap items-end justify-start md:justify-end gap-3 w-full">
         <div className="flex flex-col items-start gap-1 w-full sm:max-w-sm flex-1 md:max-w-md min-w-[260px]">
           <label htmlFor="search" className="text-xs text-foreground font-medium whitespace-nowrap">
             Search
@@ -517,6 +607,30 @@ export default function SalesListing() {
           </select>
         </div>
 
+        <div className="flex flex-col items-start gap-1 w-full sm:w-auto flex-1 sm:flex-initial min-w-[230px] sm:w-64">
+          <label className="text-xs text-foreground font-medium whitespace-nowrap">
+            Product
+          </label>
+          <div className="w-full">
+            <ProductSearchSelect
+              value={filters.productId}
+              selectedName={filters.productName}
+              onSelect={(productId, productName) =>
+                setFilters((prev) => ({
+                  ...prev,
+                  productId,
+                  productName,
+                }))
+              }
+              onLoad={(params) => loadGharplansProductOptions(params)}
+              placeholder="All Products"
+              searchPlaceholder="Search product..."
+              buttonClassName="h-10 text-sm bg-card"
+              dropdownClassName="min-w-full sm:w-80"
+            />
+          </div>
+        </div>
+
         <div className="flex flex-col items-start gap-1 w-full sm:w-auto flex-1 sm:flex-initial min-w-[170px]">
           <label htmlFor="supplierName" className="text-xs text-foreground font-medium whitespace-nowrap">
             Vendor
@@ -607,6 +721,132 @@ export default function SalesListing() {
       </div>
 
       {/* Table */}
+      {viewMode !== "all" ? (
+        <div className="w-full flex flex-col gap-4">
+          {breakdownRows.length > 0 ? (
+            <div className="bg-card rounded-xl border border-border-main overflow-hidden shadow-xs animate-slide-up">
+              <div className="overflow-x-auto">
+                <table className="min-w-full divide-y divide-border-main">
+                  <thead className="bg-muted-foreground/5">
+                    <tr className="text-left">
+                      <th className="px-6 py-4 text-xs font-bold text-left text-muted-foreground uppercase tracking-wider whitespace-nowrap">
+                        Sr No.
+                      </th>
+                      {viewMode === "product" ? (
+                        <th className="px-6 py-4 text-xs font-bold text-left text-muted-foreground uppercase tracking-wider whitespace-nowrap">
+                          Product
+                        </th>
+                      ) : null}
+                      <th className="px-6 py-4 text-xs font-bold text-left text-muted-foreground uppercase tracking-wider whitespace-nowrap">
+                        Brand
+                      </th>
+                      <th className="px-6 py-4 text-xs font-bold text-left text-muted-foreground uppercase tracking-wider whitespace-nowrap">
+                        Sales
+                      </th>
+                      <th className="px-6 py-4 text-xs font-bold text-left text-muted-foreground uppercase tracking-wider whitespace-nowrap">
+                        Qty Sold
+                      </th>
+                      <th className="px-6 py-4 text-xs font-bold text-left text-muted-foreground uppercase tracking-wider whitespace-nowrap">
+                        Total Sales
+                      </th>
+                      <th className="px-6 py-4 text-xs font-bold text-left text-muted-foreground uppercase tracking-wider whitespace-nowrap">
+                        Cost
+                      </th>
+                      <th className="px-6 py-4 text-xs font-bold text-left text-muted-foreground uppercase tracking-wider whitespace-nowrap">
+                        Profit / Loss
+                      </th>
+                      <th className="px-6 py-4 text-xs font-bold text-left text-muted-foreground uppercase tracking-wider whitespace-nowrap">
+                        Actions
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border-main bg-card text-foreground">
+                    {breakdownRows.map((row, index) => {
+                      const rowProfit = Number(row.profit || 0);
+                      return (
+                        <tr
+                          key={row.key || index}
+                          className="hover:bg-muted-foreground/5 transition-colors"
+                        >
+                          <td className="table-td">{index + 1}</td>
+                          {viewMode === "product" ? (
+                            <td className="table-td font-semibold text-foreground">
+                              {row.productName || "--"}
+                            </td>
+                          ) : null}
+                          <td className="table-td">{row.brandName || "Unbranded"}</td>
+                          <td className="table-td">{row.salesCount}</td>
+                          <td className="table-td">
+                            {Number(row.totalQuantity || 0).toLocaleString("en-US")}
+                          </td>
+                          <td className="table-td font-semibold text-foreground">
+                            {formatMoney(row.totalSales)}
+                          </td>
+                          <td className="table-td">{formatMoney(row.totalCost)}</td>
+                          <td
+                            className={`table-td font-semibold ${
+                              rowProfit > 0
+                                ? "text-emerald-600 dark:text-emerald-400"
+                                : rowProfit < 0
+                                  ? "text-red-600 dark:text-red-400"
+                                  : "text-foreground"
+                            }`}
+                          >
+                            {rowProfit < 0 ? "-" : ""}
+                            {formatMoney(Math.abs(rowProfit))}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            {viewMode === "brand" && row.brandId ? (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  applyFilters(
+                                    {
+                                      ...filters,
+                                      brandId: row.brandId || "",
+                                      page: 1,
+                                    },
+                                    "all",
+                                  )
+                                }
+                                className="text-xs font-semibold text-primary hover:underline cursor-pointer"
+                              >
+                                View Sales
+                              </button>
+                            ) : viewMode === "product" && row.productId ? (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  applyFilters(
+                                    {
+                                      ...filters,
+                                      productId: row.productId || "",
+                                      productName: row.productName || "",
+                                      page: 1,
+                                    },
+                                    "all",
+                                  )
+                                }
+                                className="text-xs font-semibold text-primary hover:underline cursor-pointer"
+                              >
+                                View Sales
+                              </button>
+                            ) : (
+                              <span className="text-xs text-muted-foreground">--</span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ) : (
+            <DataNotFound show={true} />
+          )}
+        </div>
+      ) : (
       <div className="w-full flex flex-col gap-4">
         {sales.length > 0 ? (
           <div className="bg-card rounded-xl border border-border-main overflow-hidden shadow-xs animate-slide-up">
@@ -731,6 +971,7 @@ export default function SalesListing() {
           />
         )}
       </div>
+      )}
 
       {/* Payment Details & Installment History — handled via Commerce Cash In
       {isResolveModalOpen && resolveSale ? (

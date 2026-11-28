@@ -50,7 +50,7 @@ export default function CashOutForm({
   projects,
   vendors,
   jobs,
-  workStages,
+  workStages: _workStages,
   units,
   onSubmit,
   submitting,
@@ -232,8 +232,8 @@ export default function CashOutForm({
       </div>
 
       <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-5">
-        <div className="grid gap-5 grid-cols-1 md:grid-cols-3">
-          <div className="md:col-span-3 space-y-3">
+        <div className="grid gap-5 grid-cols-1 md:grid-cols-2">
+          <div className="md:col-span-2 space-y-3">
             <label className="mb-2 block ui-form-label">
               VENDOR TYPE <span className="text-red-500">*</span>
             </label>
@@ -342,7 +342,7 @@ export default function CashOutForm({
           )}
 
           {isTransportation && (
-            <div className="flex items-end md:col-span-3">
+            <div className="flex items-end md:col-span-2">
               <p className="text-sm text-muted-foreground pb-2">
                 This expense will be recorded as <strong>Transportation</strong> (no vendor).
               </p>
@@ -374,6 +374,7 @@ export default function CashOutForm({
                 />
               </div>
 
+              {/* Commented out for the time being: WORK STAGE is not required in Construction Cash Out
               <div>
                 <label className="mb-2 block ui-form-label">WORK STAGE</label>
                 <select
@@ -383,7 +384,7 @@ export default function CashOutForm({
                   })}
                 >
                   <option value="">Select Work Stage</option>
-                  {workStages.map((stage) => (
+                  {_workStages.map((stage) => (
                     <option key={stage.id} value={stage.id}>
                       {stage.name}
                     </option>
@@ -395,11 +396,12 @@ export default function CashOutForm({
                   </p>
                 )}
               </div>
+              */}
             </>
           )}
         </div>
 
-        <div className="grid gap-5 grid-cols-1 md:grid-cols-2">
+        <div className="grid gap-5 grid-cols-1">
           <div>
             <label className="mb-2 block ui-form-label">PROJECT</label>
             <select
@@ -420,6 +422,7 @@ export default function CashOutForm({
             )}
           </div>
 
+          {/* Commented out for the time being: ITEM NAME / DESCRIPTION is not required
           <div>
             <label className="mb-2 block ui-form-label">
               ITEM NAME / DESCRIPTION {isTransportation && <span className="text-muted-foreground font-normal lowercase">(optional)</span>}
@@ -438,6 +441,7 @@ export default function CashOutForm({
               </p>
             )}
           </div>
+          */}
         </div>
 
         <div
@@ -611,6 +615,8 @@ export default function CashOutForm({
           watch={watch}
           setValue={setValue}
           isCashOut={true}
+          // Source of payment is currently not required for Construction Cash Out
+          hidePaymentSource={true}
           totalAmount={Number(watch("amount") || 0)}
         />
 

@@ -1,6 +1,16 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { BookOpen, Banknote, Scale, ShoppingCart, Eye, Search } from "lucide-react";
+import {
+  BookOpen,
+  Banknote,
+  Scale,
+  ShoppingCart,
+  Eye,
+  Search,
+  FileText,
+  Share2,
+  Loader2,
+} from "lucide-react";
 import Button from "@/components/ui/Button";
 import Pagination from "@/components/particles/table/pagination";
 import DataNotFound from "@/components/particles/table/data-not-found";
@@ -10,13 +20,23 @@ import { formatMoney, SOURCE_PAYMENT_OPTIONS } from "@/utils/helpers/models/purc
 import { siteRoutes } from "@/utils/helpers/enums/routes.enum";
 import { CanIf } from "@/components/auth/Can";
 import { PERMISSIONS } from "@/utils/helpers/permissions/permission-constants";
+import {
+  downloadLedgerPdf,
+  sanitizePdfFileName,
+  shareLedgerPdf,
+} from "@/utils/helpers/models/ledger/ledger-pdf";
 
 interface LedgerEntry {
   id: string;
+  purchaseId?: string;
+  entryType?: "PURCHASE" | "PAYMENT";
   date: string;
   supplierName: string;
   productName: string;
+  particulars?: string;
   quantity: number;
+  cashIn?: number | null;
+  cashOut?: number | null;
   amount: number | null;
   payment: number | null;
   balance: number | null;
@@ -55,6 +75,8 @@ export default function PurchaseLedger() {
   });
   const [loading, setLoading] = useState(false);
   const [hasQueried, setHasQueried] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
+  const [sharingPdf, setSharingPdf] = useState(false);
 
   useEffect(() => {
     PurchaseSuppliers_APIS.getAll().then((response: any) => {
@@ -140,6 +162,54 @@ export default function PurchaseLedger() {
   };
 
   const isAllSuppliers = !selectedSupplier;
+  const canExportAmounts = summary.totalAmount !== null;
+
+  const buildPdfParams = () => {
+    const params: Record<string, any> = {};
+    if (selectedSupplier) params.supplierName = selectedSupplier;
+    if (startDate) params.startDate = startDate;
+    if (endDate) params.endDate = endDate;
+    if (sourcePayment) params.sourcePayment = sourcePayment;
+    return params;
+  };
+
+  const buildPdfFileName = () => {
+    const dateStr = new Date().toISOString().split("T")[0].replace(/-/g, "_");
+    return `Purchase_Ledger_${sanitizePdfFileName(selectedSupplier || "All_Suppliers")}_${dateStr}.pdf`;
+  };
+
+  const handleDownloadPdf = async () => {
+    setExportingPdf(true);
+    try {
+      await downloadLedgerPdf({
+        endpoint: Purchases_APIS.exportLedgerPdfUrl(),
+        params: buildPdfParams(),
+        fileName: buildPdfFileName(),
+      });
+    } finally {
+      setExportingPdf(false);
+    }
+  };
+
+  const handleSharePdf = async () => {
+    setSharingPdf(true);
+    try {
+      const party = selectedSupplier || "All Suppliers";
+      const periodText =
+        startDate || endDate
+          ? `${startDate || "Start"} to ${endDate || "Present"}`
+          : "All Dates";
+      await shareLedgerPdf({
+        endpoint: Purchases_APIS.exportLedgerPdfUrl(),
+        params: buildPdfParams(),
+        fileName: buildPdfFileName(),
+        shareTitle: `Purchase Ledger — ${party}`,
+        shareText: `Purchase Ledger Statement for ${party} (${periodText})\nBill Amount: ${formatMoney(summary.totalAmount)}\nCash Out (Paid): ${formatMoney(summary.totalPayment)}\nClosing Balance: ${formatMoney(summary.totalBalance)}`,
+      });
+    } finally {
+      setSharingPdf(false);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -230,20 +300,53 @@ export default function PurchaseLedger() {
 
       {hasQueried ? (
         <>
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <BookOpen size={16} className="text-primary" />
-            <span>
-              {isAllSuppliers ? (
-                "All suppliers"
-              ) : (
-                <>
-                  Ledger for{" "}
-                  <span className="font-semibold text-foreground">
-                    {selectedSupplier}
-                  </span>
-                </>
-              )}
-            </span>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <BookOpen size={16} className="text-primary" />
+              <span>
+                {isAllSuppliers ? (
+                  "All suppliers"
+                ) : (
+                  <>
+                    Ledger for{" "}
+                    <span className="font-semibold text-foreground">
+                      {selectedSupplier}
+                    </span>
+                  </>
+                )}
+              </span>
+            </div>
+
+            {canExportAmounts ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant="secondary"
+                  onClick={handleDownloadPdf}
+                  disabled={exportingPdf || sharingPdf || loading}
+                  className="h-9 text-xs px-4 font-semibold !py-0"
+                >
+                  {exportingPdf ? (
+                    <Loader2 size={14} className="mr-1.5 animate-spin" />
+                  ) : (
+                    <FileText size={14} className="mr-1.5" />
+                  )}
+                  Export PDF
+                </Button>
+                <Button
+                  variant="primary"
+                  onClick={handleSharePdf}
+                  disabled={exportingPdf || sharingPdf || loading}
+                  className="h-9 text-xs px-4 font-semibold !py-0"
+                >
+                  {sharingPdf ? (
+                    <Loader2 size={14} className="mr-1.5 animate-spin" />
+                  ) : (
+                    <Share2 size={14} className="mr-1.5" />
+                  )}
+                  Share Ledger
+                </Button>
+              </div>
+            ) : null}
           </div>
 
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -262,7 +365,7 @@ export default function PurchaseLedger() {
               <div className="flex items-center gap-2 text-muted-foreground mb-2">
                 <Banknote size={16} />
                 <span className="text-[10px] font-bold uppercase tracking-wider">
-                  Total Amount
+                  Bill Amount
                 </span>
               </div>
               <p className="text-2xl font-bold text-foreground">
@@ -273,10 +376,10 @@ export default function PurchaseLedger() {
               <div className="flex items-center gap-2 text-muted-foreground mb-2">
                 <Banknote size={16} />
                 <span className="text-[10px] font-bold uppercase tracking-wider">
-                  Total Paid
+                  Cash Out (Paid)
                 </span>
               </div>
-              <p className="text-2xl font-bold text-foreground">
+              <p className="text-2xl font-bold text-warning-text">
                 {formatMoney(summary.totalPayment)}
               </p>
             </div>
@@ -284,7 +387,7 @@ export default function PurchaseLedger() {
               <div className="flex items-center gap-2 text-muted-foreground mb-2">
                 <Scale size={16} />
                 <span className="text-[10px] font-bold uppercase tracking-wider">
-                  Outstanding
+                  Closing Balance
                 </span>
               </div>
               <p className="text-2xl font-bold text-foreground">
@@ -302,86 +405,76 @@ export default function PurchaseLedger() {
                       <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider whitespace-nowrap">
                         Date
                       </th>
-                      <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider whitespace-nowrap">
-                        Supplier
-                      </th>
-                      <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider whitespace-nowrap">
-                        Products
+                      <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider">
+                        Particulars
                       </th>
                       <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider whitespace-nowrap text-right">
-                        Qty
+                        Bill Amount
                       </th>
                       <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider whitespace-nowrap text-right">
-                        Amount
-                      </th>
-                      <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider whitespace-nowrap text-right">
-                        Payment
+                        Cash Out (Paid)
                       </th>
                       <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider whitespace-nowrap text-right">
                         Balance
                       </th>
-                      <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider whitespace-nowrap text-right">
-                        Running Bal.
-                      </th>
-                      <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider whitespace-nowrap">
-                        Source
-                      </th>
-                      <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider whitespace-nowrap">
+                      <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider whitespace-nowrap text-center">
                         Actions
                       </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border-main bg-card text-foreground">
-                    {entries.map((entry) => (
-                      <tr key={entry.id} className="hover:bg-muted-foreground/5 transition-colors">
-                        <td className="px-4 py-3 text-sm whitespace-nowrap">
-                          {formatDate(entry.date)}
-                        </td>
-                        <td className="px-4 py-3 text-sm font-semibold">
-                          {entry.supplierName || "--"}
-                        </td>
-                        <td className="px-4 py-3 text-sm max-w-[220px]">
-                          <span className="line-clamp-2" title={entry.productName}>
-                            {entry.productName || "--"}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3 text-sm text-right font-mono">
-                          {entry.quantity ?? "--"}
-                        </td>
-                        <td className="px-4 py-3 text-sm text-right font-mono font-semibold">
-                          {formatMoney(entry.amount)}
-                        </td>
-                        <td className="px-4 py-3 text-sm text-right font-mono">
-                          {formatMoney(entry.payment)}
-                        </td>
-                        <td className="px-4 py-3 text-sm text-right font-mono">
-                          {formatMoney(entry.balance)}
-                        </td>
-                        <td className="px-4 py-3 text-sm text-right font-mono font-bold">
-                          {formatMoney(entry.runningBalance)}
-                        </td>
-                        <td className="px-4 py-3 text-sm whitespace-nowrap">
-                          {entry.sourcePayment || "--"}
-                        </td>
-                        <td className="px-4 py-3 whitespace-nowrap">
-                          <CanIf
-                            permissions={[
-                              PERMISSIONS.LEDGER_PURCHASES,
-                              PERMISSIONS.PURCHASES_READ,
-                            ]}
-                            mode="any"
-                          >
-                            <Link
-                              to={siteRoutes.purchasesView.replace(":id", entry.id)}
-                              className="btn-action-edit"
-                              title="View purchase"
+                    {entries.map((entry) => {
+                      const billVal = entry.cashIn ?? entry.amount;
+                      const paidVal = entry.cashOut ?? entry.payment;
+                      return (
+                        <tr key={entry.id} className="hover:bg-muted-foreground/5 transition-colors">
+                          <td className="px-4 py-3 text-sm whitespace-nowrap">
+                            {formatDate(entry.date)}
+                          </td>
+                          <td className="px-4 py-3 text-sm">
+                            <div className="flex flex-wrap items-center gap-2">
+                              {isAllSuppliers && entry.supplierName ? (
+                                <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-primary/10 text-primary">
+                                  {entry.supplierName}
+                                </span>
+                              ) : null}
+                              <span className="font-medium text-foreground">
+                                {entry.particulars || entry.productName || "--"}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 text-sm text-right font-mono font-semibold whitespace-nowrap">
+                            {billVal && billVal > 0 ? formatMoney(billVal) : "--"}
+                          </td>
+                          <td className="px-4 py-3 text-sm text-right font-mono font-semibold text-warning-text whitespace-nowrap">
+                            {paidVal && paidVal > 0 ? formatMoney(paidVal) : "--"}
+                          </td>
+                          <td className="px-4 py-3 text-sm text-right font-mono font-bold whitespace-nowrap">
+                            {formatMoney(entry.runningBalance)}
+                          </td>
+                          <td className="px-4 py-3 whitespace-nowrap text-center">
+                            <CanIf
+                              permissions={[
+                                PERMISSIONS.LEDGER_PURCHASES,
+                                PERMISSIONS.PURCHASES_READ,
+                              ]}
+                              mode="any"
                             >
-                              <Eye size={16} />
-                            </Link>
-                          </CanIf>
-                        </td>
-                      </tr>
-                    ))}
+                              <Link
+                                to={siteRoutes.purchasesView.replace(
+                                  ":id",
+                                  entry.purchaseId || entry.id,
+                                )}
+                                className="btn-action-edit inline-flex"
+                                title="View purchase"
+                              >
+                                <Eye size={16} />
+                              </Link>
+                            </CanIf>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

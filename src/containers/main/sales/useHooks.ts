@@ -35,6 +35,12 @@ const useSales = () => {
     return null;
   };
 
+  const getSalesBreakdown = async (params: any = {}) => {
+    const response = await Sales_APIS.getBreakdown(params);
+    const { status = false, data = [] } = response || {};
+    return status && Array.isArray(data) ? data : [];
+  };
+
   const getSaleById = async (id: string, setData: Function) => {
     const response = await Sales_APIS.getById(id);
     const { status = false, data = null } = response || {};
@@ -179,6 +185,7 @@ const useSales = () => {
   return {
     getSales,
     getSalesSummary,
+    getSalesBreakdown,
     getSaleById,
     createSale,
     updateSale,

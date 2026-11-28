@@ -81,6 +81,8 @@ export default function ProjectsEdit() {
   });
 
   const paymentPlan = watch("paymentPlan");
+  const managerName = watch("managerName");
+  const supervisorName = watch("supervisorName");
   const showAmountField = paymentPlan === PaymentPlan.LUMP_SUM;
   const { onChange: onMarkupChange, ...markupPercentageField } = register(
     "markupPercentage",
@@ -180,27 +182,29 @@ export default function ProjectsEdit() {
     }
   }, [id]);
 
-  useEffect(() => {
-    const managerName = watch("managerName");
-    if (!managerName || !managerOptions.length) return;
-    const matched = managerOptions.find(
-      (manager) => manager.fullName === managerName,
-    );
-    if (matched) {
-      setSelectedManagerId(matched.id);
+  const findMatchingOptionId = (
+    name: string | undefined,
+    currentId: string,
+  ): string => {
+    const normalized = name?.trim().toLowerCase();
+    if (!normalized || !managerOptions.length) return "";
+    const current = managerOptions.find((item) => item.id === currentId);
+    if (current && current.fullName?.trim().toLowerCase() === normalized) {
+      return current.id;
     }
-  }, [managerOptions]);
+    const matched = managerOptions.find(
+      (item) => item.fullName?.trim().toLowerCase() === normalized,
+    );
+    return matched ? matched.id : "";
+  };
 
   useEffect(() => {
-    const supervisorName = watch("supervisorName");
-    if (!supervisorName || !managerOptions.length) return;
-    const matched = managerOptions.find(
-      (person) => person.fullName === supervisorName,
-    );
-    if (matched) {
-      setSelectedSupervisorId(matched.id);
-    }
-  }, [managerOptions]);
+    setSelectedManagerId((prev) => findMatchingOptionId(managerName, prev));
+  }, [managerOptions, managerName]);
+
+  useEffect(() => {
+    setSelectedSupervisorId((prev) => findMatchingOptionId(supervisorName, prev));
+  }, [managerOptions, supervisorName]);
 
   const handleManagerChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const value = e.target.value;
@@ -445,10 +449,18 @@ export default function ProjectsEdit() {
                 })} />
                 <select
                   className={`common-input bg-card ${errors.supervisorName ? "border-red-500 focus:border-red-500" : ""}`}
-                  value={selectedSupervisorId}
+                  value={
+                    selectedSupervisorId ||
+                    (supervisorName ? `__saved__:${supervisorName}` : "")
+                  }
                   onChange={handleSupervisorChange}
                 >
                   <option value="">Select supervisor</option>
+                  {!selectedSupervisorId && supervisorName ? (
+                    <option value={`__saved__:${supervisorName}`}>
+                      {supervisorName}
+                    </option>
+                  ) : null}
                   {managerOptions.map((person) => (
                     <option key={`supervisor-${person.source}-${person.id}`} value={person.id}>
                       {person.fullName}
@@ -510,10 +522,18 @@ export default function ProjectsEdit() {
                 })} />
                 <select
                   className={`common-input bg-card ${errors.managerName ? "border-red-500 focus:border-red-500" : ""}`}
-                  value={selectedManagerId}
+                  value={
+                    selectedManagerId ||
+                    (managerName ? `__saved__:${managerName}` : "")
+                  }
                   onChange={handleManagerChange}
                 >
                   <option value="">Select manager</option>
+                  {!selectedManagerId && managerName ? (
+                    <option value={`__saved__:${managerName}`}>
+                      {managerName}
+                    </option>
+                  ) : null}
                   {managerOptions.map((manager) => (
                     <option key={`${manager.source}-${manager.id}`} value={manager.id}>
                       {manager.fullName}

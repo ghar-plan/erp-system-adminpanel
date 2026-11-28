@@ -1,6 +1,15 @@
 import React, { useState, useEffect } from "react";
 import Button from "@/components/ui/Button";
-import { Download, Eye, FileText, Search, Trash2, Coins } from "lucide-react";
+import {
+  ArrowDownCircle,
+  ArrowUpCircle,
+  Download,
+  Eye,
+  FileText,
+  Search,
+  Trash2,
+  Coins,
+} from "lucide-react";
 import { Link } from "react-router-dom";
 import { Can } from "@/components/auth/Can";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -338,7 +347,7 @@ export default function TransactionsTable({
       </div>
 
       {/* Filter Totals Display */}
-      {filterProject && totals && (
+      {totals && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 animate-slide-up">
           <div className="p-5 rounded-xl border border-primary/20 bg-primary/5 flex items-center justify-between shadow-sm">
             <div>
@@ -411,7 +420,11 @@ export default function TransactionsTable({
                             : "bg-warning-bg text-warning-text border-warning-text/10"
                         }`}
                       >
-                        {tx.type === "CASH IN" ? "?" : "?"}{" "}
+                        {tx.type === "CASH IN" ? (
+                          <ArrowDownCircle size={12} />
+                        ) : (
+                          <ArrowUpCircle size={12} />
+                        )}{" "}
                         {tx.type === "CASH IN"
                           ? "CASH IN"
                           : "Cash Out / Material In"}

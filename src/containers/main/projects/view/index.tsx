@@ -181,6 +181,21 @@ export default function ProjectsView() {
             <h1 className="text-2xl text-foreground font-bold leading-tight">
               {project.siteName}
             </h1>
+            <p className="text-xs text-muted-foreground mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span>
+                Manager:{" "}
+                <strong className="text-foreground">
+                  {project.managerName || "--"}
+                </strong>
+              </span>
+              <span>•</span>
+              <span>
+                Supervisor:{" "}
+                <strong className="text-foreground">
+                  {project.supervisorName || "--"}
+                </strong>
+              </span>
+            </p>
           </div>
         </div>
 
@@ -228,6 +243,7 @@ export default function ProjectsView() {
             cashflowsOut={project.cashflowsOut}
             paymentPlan={project.paymentPlan}
             markupPercentage={project.markupPercentage}
+            amount={project.amount}
           />
         </AccordionSection>
 

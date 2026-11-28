@@ -60,7 +60,7 @@ export const PAYMENT_SOURCE_OPTIONS = Object.values(PaymentSource);
 export const buildPaymentDetailsPayload = (data: {
   entryDate: string;
   enteredBy: string;
-  paymentSource: string;
+  paymentSource?: string;
   status?: string;
   paidAmount?: string | number;
   remainingAmount?: string | number;
@@ -70,7 +70,7 @@ export const buildPaymentDetailsPayload = (data: {
 }) => ({
   entryDate: data.entryDate,
   enteredBy: data.enteredBy.trim(),
-  paymentSource: data.paymentSource,
+  ...(data.paymentSource ? { paymentSource: data.paymentSource } : {}),
   ...(data.status ? { status: data.status } : {}),
   ...(data.paidAmount !== undefined && data.paidAmount !== ""
     ? { paidAmount: parseMoney(data.paidAmount) }

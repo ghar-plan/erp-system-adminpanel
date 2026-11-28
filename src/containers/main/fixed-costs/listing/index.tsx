@@ -155,7 +155,7 @@ export default function FixedCostsListing() {
         </div>
         <Can permission={PERMISSIONS.FIXED_COSTS_CREATE}>
           <Link
-            to={siteRoutes.fixedCosts}
+            to={siteRoutes.fixedCostsCreate}
             className="flex items-center justify-center gap-2 px-5 py-2.5 rounded-md bg-primary hover:opacity-90 font-bold text-white transition-all duration-200 shadow-sm hover:shadow-md cursor-pointer whitespace-nowrap text-sm"
           >
             <Plus size={18} />

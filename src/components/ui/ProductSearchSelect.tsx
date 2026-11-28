@@ -48,6 +48,8 @@ interface ProductSearchSelectProps {
   emptyText?: string;
   error?: string;
   disabled?: boolean;
+  buttonClassName?: string;
+  dropdownClassName?: string;
 }
 
 export default function ProductSearchSelect({
@@ -60,6 +62,8 @@ export default function ProductSearchSelect({
   emptyText = "No products found",
   error,
   disabled = false,
+  buttonClassName = "",
+  dropdownClassName = "",
 }: ProductSearchSelectProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -222,7 +226,9 @@ export default function ProductSearchSelect({
           setOpen((prev) => !prev);
           if (!open) setQuery("");
         }}
-        className={`common-input w-full flex items-center justify-between gap-2 text-left cursor-pointer min-h-[42px] ${
+        className={`common-input w-full flex items-center justify-between gap-2 text-left cursor-pointer ${
+          buttonClassName || "min-h-[42px]"
+        } ${
           error ? "border-red-500 focus:border-red-500" : ""
         } ${disabled ? "opacity-50 cursor-not-allowed" : ""}`}
       >
@@ -260,7 +266,11 @@ export default function ProductSearchSelect({
       </button>
 
       {open ? (
-        <div className="absolute z-40 mt-1 w-full rounded-md border border-border-main bg-card shadow-lg overflow-hidden">
+        <div
+          className={`absolute left-0 z-50 mt-1 rounded-md border border-border-main bg-card shadow-lg overflow-hidden ${
+            dropdownClassName || "w-full"
+          }`}
+        >
           <div className="flex items-center gap-2 px-3 py-2 border-b border-border-main">
             <Search size={14} className="text-muted-foreground shrink-0" />
             <input
@@ -280,7 +290,7 @@ export default function ProductSearchSelect({
           </div>
           <div
             ref={listRef}
-            className="max-h-60 overflow-y-auto"
+            className="max-h-72 overflow-y-auto"
             onScroll={handleListScroll}
           >
             {!loading && products.length === 0 ? (

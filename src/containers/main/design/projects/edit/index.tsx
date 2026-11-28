@@ -228,41 +228,37 @@ export default function DesignProjectEdit() {
     }
   }, [id]);
 
-  useEffect(() => {
-    const managerName = watch("managerName");
-    if (!managerName || !managerOptions.length) return;
-    const matched = managerOptions.find(
-      (manager) => manager.fullName === managerName,
-    );
-    if (matched) {
-      setSelectedManagerId(matched.id);
+  const managerName = watch("managerName");
+  const supervisorName = watch("supervisorName");
+  const assistantName = watch("assistantName");
+
+  const findMatchingOptionId = (
+    name: string | undefined,
+    currentId: string,
+  ): string => {
+    const normalized = name?.trim().toLowerCase();
+    if (!normalized || !managerOptions.length) return "";
+    const current = managerOptions.find((item) => item.id === currentId);
+    if (current && current.fullName?.trim().toLowerCase() === normalized) {
+      return current.id;
     }
-  }, [managerOptions]);
+    const matched = managerOptions.find(
+      (item) => item.fullName?.trim().toLowerCase() === normalized,
+    );
+    return matched ? matched.id : "";
+  };
 
   useEffect(() => {
-    const supervisorName = watch("supervisorName");
-    if (!supervisorName || !managerOptions.length) return;
-    const matched = managerOptions.find(
-      (person) => person.fullName === supervisorName,
-    );
-    if (matched) {
-      setSelectedSupervisorId(matched.id);
-    }
-  }, [managerOptions]);
+    setSelectedManagerId((prev) => findMatchingOptionId(managerName, prev));
+  }, [managerOptions, managerName]);
 
   useEffect(() => {
-    const assistantName = watch("assistantName");
-    if (!assistantName || !managerOptions.length) {
-      setSelectedAssistantId("");
-      return;
-    }
-    const matched = managerOptions.find(
-      (person) => person.fullName === assistantName,
-    );
-    if (matched) {
-      setSelectedAssistantId(matched.id);
-    }
-  }, [managerOptions]);
+    setSelectedSupervisorId((prev) => findMatchingOptionId(supervisorName, prev));
+  }, [managerOptions, supervisorName]);
+
+  useEffect(() => {
+    setSelectedAssistantId((prev) => findMatchingOptionId(assistantName, prev));
+  }, [managerOptions, assistantName]);
 
   const handleManagerChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const value = e.target.value;
