@@ -19,6 +19,7 @@ import { useFieldArray, useForm } from "react-hook-form";
 import useStore from "@/hooks/useStore";
 import usePurchases from "../useHooks";
 import useTimeSpan from "@/containers/main/time-span/useHooks";
+import useProductPrices from "@/containers/main/product-prices/useHooks";
 import { IoArrowBackOutline } from "react-icons/io5";
 import {
   CashOutPaymentSource,
@@ -41,6 +42,7 @@ import { PERMISSIONS } from "@/utils/helpers/permissions/permission-constants";
 import { canAccessPurchasePrice } from "@/utils/helpers/permissions/purchase-price-access";
 import { siteRoutes } from "@/utils/helpers/enums/routes.enum";
 import { errorToaster } from "@/utils/helpers/common/alert-service";
+import MissingPurchasePriceField from "@/components/ui/MissingPurchasePriceField";
 
 type PurchaseSupplierOption = { id: string; name: string };
 
@@ -94,11 +96,16 @@ export default function PurchaseCreate() {
     deletePurchaseSupplier,
   } = usePurchases();
   const { getByProduct } = useTimeSpan();
+  const { getCurrentRate, upsertPrice } = useProductPrices();
   const { isLoading, getUser } = useStore();
   const canViewPurchasePrice = canAccessPurchasePrice(getUser()?.email);
 
   const [lifespansByProduct, setLifespansByProduct] = useState<
     Record<string, ProductLifespanAvailability | null>
+  >({});
+  /** Catalog ERP cost by sku key: undefined=loading, null=missing, number=set */
+  const [catalogRatesBySku, setCatalogRatesBySku] = useState<
+    Record<string, number | null | undefined>
   >({});
   const [snapshotPayment, setSnapshotPayment] = useState<number | null>(null);
   const [snapshotItems, setSnapshotItems] = useState<
@@ -251,6 +258,42 @@ export default function PurchaseCreate() {
     setLifespansByProduct((prev) => ({ ...prev, [key]: lifespan }));
   };
 
+  const ensureCatalogRate = async (
+    productId: string,
+    variantId: string = "",
+  ) => {
+    if (!productId || !canViewPurchasePrice) return;
+    const key = skuMapKey(productId, variantId);
+    if (catalogRatesBySku[key] !== undefined) return;
+    setCatalogRatesBySku((prev) => ({ ...prev, [key]: undefined }));
+    const rate = await getCurrentRate(
+      String(productId),
+      normalizeVariantId(variantId),
+    );
+    setCatalogRatesBySku((prev) => ({ ...prev, [key]: rate }));
+  };
+
+  const saveCatalogRate = async (
+    productId: string,
+    productName: string,
+    variantId: string,
+    variantName: string | null | undefined,
+    rate: number,
+  ) => {
+    const ok = await upsertPrice({
+      productId: String(productId),
+      productName: productName || "Product",
+      variantId: normalizeVariantId(variantId),
+      variantName: variantName || null,
+      rate,
+    });
+    if (ok) {
+      const key = skuMapKey(productId, variantId);
+      setCatalogRatesBySku((prev) => ({ ...prev, [key]: rate }));
+    }
+    return ok;
+  };
+
   // Load purchase details if editing
   useEffect(() => {
     if (isEditMode && id) {
@@ -323,6 +366,7 @@ export default function PurchaseCreate() {
           touched[index] = !!line.expiryDate;
           if (line.productId) {
             ensureLifespan(line.productId, line.variantId);
+            ensureCatalogRate(line.productId, line.variantId);
           }
         });
         expiryTouchedRef.current = touched;
@@ -331,6 +375,17 @@ export default function PurchaseCreate() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, isEditMode]);
+
+  // Load catalog purchase prices for selected products
+  useEffect(() => {
+    if (!canViewPurchasePrice || !items?.length) return;
+    items.forEach((line) => {
+      const pid = String(line?.productId || "");
+      if (!pid || line?.variantRequired) return;
+      ensureCatalogRate(pid, line?.variantId);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items, canViewPurchasePrice]);
 
   // Auto-fill expiry per line from time span when product/date changes
   useEffect(() => {
@@ -387,6 +442,7 @@ export default function PurchaseCreate() {
     loadedEditRef.current = false;
     if (value.productId && !value.requiresVariant) {
       ensureLifespan(value.productId, variantId);
+      ensureCatalogRate(value.productId, variantId);
     }
   };
 
@@ -417,6 +473,19 @@ export default function PurchaseCreate() {
       if (!Number.isFinite(item.quantity) || item.quantity <= 0) {
         errorToaster(`Line ${index + 1}: quantity must be greater than 0`);
         return;
+      }
+    }
+
+    if (!isDraft && canViewPurchasePrice) {
+      for (const [index, item] of cleanedItems.entries()) {
+        const key = skuMapKey(item.productId, item.variantId);
+        const rate = catalogRatesBySku[key];
+        if (rate == null || !(Number(rate) > 0)) {
+          errorToaster(
+            `Line ${index + 1}: purchase price is not set. Enter the ERP cost (marked in red) before saving.`,
+          );
+          return;
+        }
       }
     }
 
@@ -755,37 +824,43 @@ export default function PurchaseCreate() {
                       ) : null}
                     </div>
 
-                    {canViewPurchasePrice && isEditMode && snap ? (
-                      <>
-                        <div>
-                          <label className="mb-2 block ui-form-label">
-                            Per Item
-                          </label>
-                          <input
-                            type="text"
-                            readOnly
-                            value={
-                              snap.rate != null ? formatMoney(snap.rate) : "—"
-                            }
-                            className="common-input bg-muted-foreground/5 cursor-not-allowed"
-                          />
-                        </div>
-                        <div>
-                          <label className="mb-2 block ui-form-label">
-                            Line Total
-                          </label>
-                          <input
-                            type="text"
-                            readOnly
-                            value={
-                              snap.lineTotal != null
-                                ? formatMoney(snap.lineTotal)
-                                : "—"
-                            }
-                            className="common-input bg-muted-foreground/5 cursor-not-allowed"
-                          />
-                        </div>
-                      </>
+                    {canViewPurchasePrice &&
+                    pid &&
+                    !line?.variantRequired ? (
+                      <div className="md:col-span-2 lg:col-span-3">
+                        <label className="mb-2 block ui-form-label">
+                          Purchase price (ERP cost)
+                        </label>
+                        <MissingPurchasePriceField
+                          rate={
+                            // Prefer live catalog; fall back to snapshot on edit
+                            catalogRatesBySku[lineSkuKey] !== undefined
+                              ? catalogRatesBySku[lineSkuKey]
+                              : snap?.rate != null
+                                ? Number(snap.rate)
+                                : undefined
+                          }
+                          productName={
+                            line?.productName
+                              ? `${line.productName}${line.variantName ? ` · ${line.variantName}` : ""}`
+                              : undefined
+                          }
+                          onSave={(rate) =>
+                            saveCatalogRate(
+                              pid,
+                              line?.productName || "",
+                              line?.variantId || "",
+                              line?.variantName,
+                              rate,
+                            )
+                          }
+                        />
+                        {snap?.lineTotal != null && isEditMode ? (
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            Snapshot line total: {formatMoney(snap.lineTotal)}
+                          </p>
+                        ) : null}
+                      </div>
                     ) : null}
                   </div>
                 </div>

@@ -3,7 +3,7 @@ import { useForm } from "react-hook-form";
 import { ArrowDownCircle, Coins, FileText, Loader2, Upload } from "lucide-react";
 import { useAppSelector } from "@/store/hooks";
 import { getLoggedInUserDisplayName } from "@/utils/helpers/common/logged-in-user";
-import { CASH_IN_PAYMENT_SOURCE_OPTIONS } from "@/utils/helpers/models/cashflow/cashflow.dto";
+// import { CASH_IN_PAYMENT_SOURCE_OPTIONS } from "@/utils/helpers/models/cashflow/cashflow.dto";
 import { getFilePathWithBackendUrl } from "@/utils/helpers/common/http-methods";
 import { errorToaster } from "@/utils/helpers/common/alert-service";
 import useCommerceCashflow from "../useHooks";
@@ -67,7 +67,7 @@ export default function CashInForm({
       amount: "",
       entryDate: todayInput(),
       enteredBy: loggedInName,
-      paymentSource: "",
+      paymentSource: "Cash",
       mediaId: "",
       receiptUrl: "",
     },
@@ -142,7 +142,7 @@ export default function CashInForm({
       amount: "",
       entryDate: todayInput(),
       enteredBy: loggedInName,
-      paymentSource: "",
+      paymentSource: "Cash",
       mediaId: "",
       receiptUrl: "",
     });
@@ -275,6 +275,7 @@ export default function CashInForm({
           </div>
         </div>
 
+        {/* Source of Payment — hidden for now
         <div>
           <label className="mb-2 block ui-form-label">
             Source of Payment <span className="text-red-500">*</span>
@@ -300,6 +301,8 @@ export default function CashInForm({
             </p>
           )}
         </div>
+        */}
+        <input type="hidden" {...register("paymentSource")} />
 
         <div>
           <label className="mb-2 block ui-form-label">Upload Receipt</label>

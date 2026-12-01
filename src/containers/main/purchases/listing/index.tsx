@@ -1,6 +1,14 @@
 import React, { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Plus, Search, Eye, Pencil, Trash2, ShoppingBag } from "lucide-react";
+import {
+  Plus,
+  Search,
+  Eye,
+  Pencil,
+  Trash2,
+  ShoppingBag,
+  AlertCircle,
+} from "lucide-react";
 import usePurchases from "../useHooks";
 import {
   Purchase,
@@ -441,9 +449,27 @@ export default function PurchasesListing() {
                       <td className="table-td">{purchase?.quantity ?? "--"}</td>
                       {canViewPurchasePrice ? (
                         <>
-                          <td className="table-td">{formatMoney(purchase?.rate)}</td>
                           <td className="table-td">
-                            {formatMoney(purchase?.paymentMade)}
+                            {purchase?.rate != null &&
+                            Number(purchase.rate) > 0 ? (
+                              formatMoney(purchase.rate)
+                            ) : (
+                              <span className="inline-flex items-center gap-1 text-xs font-bold text-red-700 dark:text-red-400 bg-red-500/10 border border-red-500/30 px-2 py-1 rounded-md whitespace-nowrap">
+                                <AlertCircle size={12} />
+                                Not set
+                              </span>
+                            )}
+                          </td>
+                          <td className="table-td">
+                            {purchase?.paymentMade != null &&
+                            Number.isFinite(Number(purchase.paymentMade)) ? (
+                              formatMoney(purchase.paymentMade)
+                            ) : (
+                              <span className="inline-flex items-center gap-1 text-xs font-bold text-red-700 dark:text-red-400 bg-red-500/10 border border-red-500/30 px-2 py-1 rounded-md whitespace-nowrap">
+                                <AlertCircle size={12} />
+                                Not set
+                              </span>
+                            )}
                           </td>
                         </>
                       ) : null}

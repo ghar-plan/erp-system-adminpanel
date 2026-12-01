@@ -215,7 +215,7 @@ export const menuConfig: MenuGroup[] = [
     path: siteRoutes.commerceHub,
     children: [
       {
-        title: "Product Prices & Time Span",
+        title: "Product cost and expiry",
         path: siteRoutes.productCatalog,
         icon: "product-prices",
         anyOf: [

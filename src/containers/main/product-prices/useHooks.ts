@@ -9,6 +9,7 @@ import {
   ProductPriceHistory,
 } from "@/utils/helpers/models/product-prices/product-price.dto";
 import { extractSkusFromResponse } from "@/utils/helpers/models/product-sku-options";
+import { ProductSku } from "@/utils/helpers/models/product-sku";
 
 const useProductPrices = () => {
   const getProducts = async (
@@ -28,6 +29,33 @@ const useProductPrices = () => {
     }
   };
 
+  /** Walk Gharplans product pages so status filters can run across the full catalog. */
+  const getAllProducts = async (params: { name?: string } = {}): Promise<{
+    skus: ProductSku[];
+    productTotal: number;
+  }> => {
+    const pageSize = 100;
+    let offset = 0;
+    let productTotal = Infinity;
+    const skus: ProductSku[] = [];
+
+    while (offset < productTotal) {
+      const response = await Gharplans_APIS.getProducts({
+        limit: pageSize,
+        offset,
+        ...(params.name ? { name: params.name } : {}),
+      });
+      const { status = false, data = [] } = response || {};
+      if (!status || !Array.isArray(data) || data.length === 0) break;
+      skus.push(...extractSkusFromResponse(response));
+      productTotal = Number(response?.total ?? offset + data.length);
+      offset += data.length;
+      if (data.length < pageSize) break;
+    }
+
+    return { skus, productTotal: Number.isFinite(productTotal) ? productTotal : 0 };
+  };
+
   const getPriceMap = async (): Promise<Record<string, ProductPrice>> => {
     const response = await ProductPrices_APIS.getMap();
     const { status = false, data = null } = response || {};
@@ -35,6 +63,19 @@ const useProductPrices = () => {
       return data as Record<string, ProductPrice>;
     }
     return {};
+  };
+
+  /** Current ERP purchase/cost rate, or null when not configured. */
+  const getCurrentRate = async (
+    productId: string,
+    variantId: string = "",
+  ): Promise<number | null> => {
+    if (!productId) return null;
+    const response = await ProductPrices_APIS.getByProduct(productId, variantId);
+    const { status = false, data = null } = response || {};
+    if (!status || !data) return null;
+    const rate = Number((data as ProductPrice).rate);
+    return Number.isFinite(rate) && rate > 0 ? rate : null;
   };
 
   const getHistory = async (
@@ -102,7 +143,9 @@ const useProductPrices = () => {
 
   return {
     getProducts,
+    getAllProducts,
     getPriceMap,
+    getCurrentRate,
     getHistory,
     upsertPrice,
     updateHistory,

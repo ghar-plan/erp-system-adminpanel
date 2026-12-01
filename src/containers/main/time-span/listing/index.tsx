@@ -11,6 +11,7 @@ import {
 import useTimeSpan from "../useHooks";
 import {
   ProductSku,
+  ProductSkuGroup,
   groupSkusByProduct,
 } from "@/utils/helpers/models/product-sku";
 import { formatSkuDetails } from "@/utils/helpers/models/product-sku-options";
@@ -31,6 +32,8 @@ type RowDraft = {
   days: string;
 };
 
+type TimeSpanStatusFilter = "all" | "missing" | "set";
+
 const emptyDraft = (): RowDraft => ({ years: "", months: "", days: "" });
 
 const toPart = (value: string) => {
@@ -39,9 +42,24 @@ const toPart = (value: string) => {
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
 };
 
+const groupTimeSpanStatus = (
+  group: ProductSkuGroup,
+  map: Record<string, ProductLifespan>,
+): "missing" | "partial" | "set" => {
+  const setCount = group.variants.filter((v) => !!map[v.skuKey]).length;
+  if (setCount <= 0) return "missing";
+  if (setCount >= group.variants.length) return "set";
+  return "partial";
+};
+
 export default function TimeSpanListing() {
-  const { getProducts, getLifespanMap, upsertLifespan, clearLifespan } =
-    useTimeSpan();
+  const {
+    getProducts,
+    getAllProducts,
+    getLifespanMap,
+    upsertLifespan,
+    clearLifespan,
+  } = useTimeSpan();
 
   const [products, setProducts] = useState<ProductSku[]>([]);
   const [totalElements, setTotalElements] = useState(0);
@@ -53,35 +71,74 @@ export default function TimeSpanListing() {
   const [loading, setLoading] = useState(true);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const groups = useMemo(() => groupSkusByProduct(products), [products]);
+  const [filteredGroupsCache, setFilteredGroupsCache] = useState<
+    ProductSkuGroup[] | null
+  >(null);
 
   const [searchVal, setSearchVal] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
+  const [statusFilter, setStatusFilter] =
+    useState<TimeSpanStatusFilter>("all");
+  const [appliedStatus, setAppliedStatus] =
+    useState<TimeSpanStatusFilter>("all");
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
 
-  const loadLifespans = async () => {
-    const map = await getLifespanMap();
-    setLifespanMap(map);
+  const applyStatusPage = (
+    allGroups: ProductSkuGroup[],
+    currentPage: number,
+    currentLimit: number,
+    status: TimeSpanStatusFilter,
+  ) => {
+    const start = (currentPage - 1) * currentLimit;
+    const pageGroups = allGroups.slice(start, start + currentLimit);
+    setProducts(pageGroups.flatMap((g) => g.variants));
+    setTotalElements(allGroups.length);
+    if (status === "missing") {
+      const expand: Record<string, boolean> = {};
+      pageGroups.forEach((g) => {
+        expand[g.productId] = true;
+      });
+      setExpanded((prev) => ({ ...prev, ...expand }));
+    }
   };
 
   const loadProducts = async (
     currentPage = page,
     currentLimit = limit,
     search = appliedSearch,
+    status: TimeSpanStatusFilter = appliedStatus,
+    mapOverride?: Record<string, ProductLifespan>,
     options: { manageLoading?: boolean } = { manageLoading: true },
   ) => {
     const manageLoading = options.manageLoading !== false;
     if (manageLoading) setLoading(true);
     try {
-      await getProducts(
-        setProducts,
-        {
-          limit: currentLimit,
-          offset: (currentPage - 1) * currentLimit,
-          ...(search ? { name: search } : {}),
-        },
-        setTotalElements,
-      );
+      if (status === "all") {
+        setFilteredGroupsCache(null);
+        await getProducts(
+          setProducts,
+          {
+            limit: currentLimit,
+            offset: (currentPage - 1) * currentLimit,
+            ...(search ? { name: search } : {}),
+          },
+          setTotalElements,
+        );
+        return;
+      }
+
+      const map = mapOverride || lifespanMap;
+      const { skus } = await getAllProducts(search ? { name: search } : {});
+      const allGroups = groupSkusByProduct(skus).filter((group) => {
+        const groupStatus = groupTimeSpanStatus(group, map);
+        if (status === "missing") {
+          return groupStatus === "missing" || groupStatus === "partial";
+        }
+        return groupStatus === "set";
+      });
+      setFilteredGroupsCache(allGroups);
+      applyStatusPage(allGroups, currentPage, currentLimit, status);
     } finally {
       if (manageLoading) setLoading(false);
     }
@@ -91,10 +148,9 @@ export default function TimeSpanListing() {
     const bootstrap = async () => {
       setLoading(true);
       try {
-        await Promise.all([
-          loadLifespans(),
-          loadProducts(1, limit, "", { manageLoading: false }),
-        ]);
+        const map = await getLifespanMap();
+        setLifespanMap(map);
+        await loadProducts(1, limit, "", "all", map, { manageLoading: false });
       } finally {
         setLoading(false);
       }
@@ -122,22 +178,43 @@ export default function TimeSpanListing() {
 
   const handleApplyFilters = () => {
     setAppliedSearch(searchVal);
+    setAppliedStatus(statusFilter);
     setPage(1);
-    loadProducts(1, limit, searchVal);
+    loadProducts(1, limit, searchVal, statusFilter);
   };
 
   const handleResetFilters = () => {
     setSearchVal("");
     setAppliedSearch("");
+    setStatusFilter("all");
+    setAppliedStatus("all");
+    setFilteredGroupsCache(null);
     setPage(1);
-    loadProducts(1, limit, "");
+    loadProducts(1, limit, "", "all");
   };
 
   const onPageChange = (pageInfo: { selected: number; limit: number }) => {
     const nextPage = pageInfo.selected + 1;
     setPage(nextPage);
     setLimit(pageInfo.limit);
-    loadProducts(nextPage, pageInfo.limit, appliedSearch);
+    if (appliedStatus !== "all" && filteredGroupsCache) {
+      applyStatusPage(
+        filteredGroupsCache,
+        nextPage,
+        pageInfo.limit,
+        appliedStatus,
+      );
+      return;
+    }
+    loadProducts(nextPage, pageInfo.limit, appliedSearch, appliedStatus);
+  };
+
+  const refreshAfterSave = async () => {
+    const map = await getLifespanMap();
+    setLifespanMap(map);
+    if (appliedStatus !== "all") {
+      await loadProducts(page, limit, appliedSearch, appliedStatus, map);
+    }
   };
 
   const updateDraft = (productId: string, patch: Partial<RowDraft>) => {
@@ -180,7 +257,6 @@ export default function TimeSpanListing() {
     setSavingId(null);
 
     if (ok) {
-      await loadLifespans();
       setDrafts((prev) => ({
         ...prev,
         [pid]: {
@@ -189,6 +265,7 @@ export default function TimeSpanListing() {
           days: days ? String(days) : "",
         },
       }));
+      await refreshAfterSave();
     }
   };
 
@@ -213,7 +290,7 @@ export default function TimeSpanListing() {
     setSavingId(null);
     if (ok) {
       setDrafts((prev) => ({ ...prev, [pid]: emptyDraft() }));
-      await loadLifespans();
+      await refreshAfterSave();
     }
   };
 
@@ -351,6 +428,26 @@ export default function TimeSpanListing() {
             />
           </div>
         </div>
+        <div className="flex flex-col items-start gap-1 w-full sm:w-auto min-w-[200px]">
+          <label
+            htmlFor="timeSpanStatus"
+            className="text-xs text-foreground font-medium whitespace-nowrap"
+          >
+            Time span status
+          </label>
+          <select
+            id="timeSpanStatus"
+            value={statusFilter}
+            onChange={(e) =>
+              setStatusFilter(e.target.value as TimeSpanStatusFilter)
+            }
+            className="common-input text-sm h-10 w-full cursor-pointer"
+          >
+            <option value="all">All products</option>
+            <option value="missing">Time span not added</option>
+            <option value="set">Time span added</option>
+          </select>
+        </div>
         <div className="flex gap-2 w-full sm:w-auto justify-end min-w-[170px]">
           <Button
             variant="primary"
@@ -433,15 +530,16 @@ export default function TimeSpanListing() {
                           </td>
                           <td className="table-td">
                             <span
-                              className={`px-2.5 py-1 text-xs font-bold tracking-wide rounded-md border border-panel-border ${
+                              className={`px-2.5 py-1 text-xs font-bold tracking-wide rounded-md border ${
                                 allSet
-                                  ? "bg-success-bg text-success-text"
+                                  ? "bg-success-bg text-success-text border-panel-border"
                                   : setCount > 0
-                                    ? "bg-warning-bg text-warning-text"
-                                    : "bg-muted-foreground/5 text-muted-foreground"
+                                    ? "bg-warning-bg text-warning-text border-panel-border"
+                                    : "bg-red-500/10 text-red-700 dark:text-red-400 border-red-500/30"
                               }`}
                             >
                               {setCount} / {variantCount} set
+                              {!allSet ? " — missing" : ""}
                             </span>
                           </td>
                         </tr>

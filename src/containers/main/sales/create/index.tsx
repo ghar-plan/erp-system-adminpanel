@@ -7,6 +7,7 @@ import {
   Trash2,
   List,
   FilePenLine,
+  AlertTriangle,
 } from "lucide-react";
 import ProductVariantSelect, {
   ProductVariantValue,
@@ -19,9 +20,11 @@ import { Controller, useFieldArray, useForm } from "react-hook-form";
 import useStore from "@/hooks/useStore";
 import useSales from "../useHooks";
 import useStocks from "@/containers/main/stocks/useHooks";
+import useProductPrices from "@/containers/main/product-prices/useHooks";
 import { IoArrowBackOutline } from "react-icons/io5";
 import { validatePakistanMobile } from "@/utils/helpers/common/phone";
 import PakistanPhoneInput from "@/components/ui/PakistanPhoneInput";
+import MissingPurchasePriceField from "@/components/ui/MissingPurchasePriceField";
 import {
   CashOutPaymentSource,
   SOURCE_PAYMENT_OPTIONS,
@@ -45,7 +48,26 @@ import {
   resolveSalePayment,
 } from "@/utils/helpers/models/sales/sale.dto";
 import { StockAvailability } from "@/utils/helpers/models/stocks/stock.dto";
-import { errorToaster } from "@/utils/helpers/common/alert-service";
+import {
+  confirmationPopup,
+  errorToaster,
+} from "@/utils/helpers/common/alert-service";
+import { canAccessPurchasePrice } from "@/utils/helpers/permissions/purchase-price-access";
+
+const isSaleAtLoss = (
+  sellingRate: number | string | null | undefined,
+  cost: number | null | undefined,
+): boolean => {
+  const rate = Number(sellingRate);
+  const unitCost = Number(cost);
+  return (
+    Number.isFinite(rate) &&
+    rate > 0 &&
+    Number.isFinite(unitCost) &&
+    unitCost > 0 &&
+    rate < unitCost
+  );
+};
 
 interface SaleLineInput {
   productId: string;
@@ -98,7 +120,9 @@ export default function SaleCreate() {
     getProductRate,
   } = useSales();
   const { getStockByProduct } = useStocks();
-  const { isLoading } = useStore();
+  const { getCurrentRate, upsertPrice } = useProductPrices();
+  const { isLoading, getUser } = useStore();
+  const canViewPurchasePrice = canAccessPurchasePrice(getUser()?.email);
 
   const [customerTypes, setCustomerTypes] = useState<CustomerType[]>([]);
   const [stockByProduct, setStockByProduct] = useState<
@@ -106,6 +130,10 @@ export default function SaleCreate() {
   >({});
   const [originalQtyByProduct, setOriginalQtyByProduct] = useState<
     Record<string, number>
+  >({});
+  /** ERP purchase/cost by sku: undefined=loading, null=missing, number=set */
+  const [catalogCostBySku, setCatalogCostBySku] = useState<
+    Record<string, number | null | undefined>
   >({});
   const [loadingRateIndex, setLoadingRateIndex] = useState<number | null>(null);
   const [entryStatus, setEntryStatus] = useState<string>(
@@ -284,6 +312,22 @@ export default function SaleCreate() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [items]);
 
+  // Load ERP purchase/cost for missing-price UI and loss warnings
+  useEffect(() => {
+    (items || []).forEach((item) => {
+      const productId = String(item?.productId || "");
+      if (!productId || item?.variantRequired) return;
+      const variantId = normalizeVariantId(item?.variantId);
+      const key = skuMapKey(productId, variantId);
+      if (catalogCostBySku[key] !== undefined) return;
+      setCatalogCostBySku((prev) => ({ ...prev, [key]: undefined }));
+      getCurrentRate(productId, variantId).then((rate) => {
+        setCatalogCostBySku((prev) => ({ ...prev, [key]: rate }));
+      });
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items]);
+
   // Keep Payment in sync with Source Payment + subtotal (Cash = full, Credit = 0)
   useEffect(() => {
     if (!sourcePayment) return;
@@ -352,6 +396,33 @@ export default function SaleCreate() {
       const info = await getStockByProduct(pid, variantId);
       setStockByProduct((prev) => ({ ...prev, [key]: info }));
     }
+
+    if (pid && catalogCostBySku[key] === undefined) {
+      setCatalogCostBySku((prev) => ({ ...prev, [key]: undefined }));
+      const cost = await getCurrentRate(pid, variantId);
+      setCatalogCostBySku((prev) => ({ ...prev, [key]: cost }));
+    }
+  };
+
+  const saveCatalogCost = async (
+    productId: string,
+    productName: string,
+    variantId: string,
+    variantName: string | null | undefined,
+    rate: number,
+  ) => {
+    const ok = await upsertPrice({
+      productId: String(productId),
+      productName: productName || "Product",
+      variantId: normalizeVariantId(variantId),
+      variantName: variantName || null,
+      rate,
+    });
+    if (ok) {
+      const key = skuMapKey(productId, variantId);
+      setCatalogCostBySku((prev) => ({ ...prev, [key]: rate }));
+    }
+    return ok;
   };
 
   const submitSale = async (
@@ -386,6 +457,38 @@ export default function SaleCreate() {
         errorToaster(`Line ${index + 1}: rate must be greater than 0`);
         return;
       }
+    }
+
+    const lossLines = cleanedItems
+      .map((item, index) => {
+        const cost = catalogCostBySku[skuMapKey(item.productId, item.variantId)];
+        if (!isSaleAtLoss(item.rate, cost)) return null;
+        return {
+          index: index + 1,
+          name: item.productName,
+          rate: item.rate,
+          cost: Number(cost),
+        };
+      })
+      .filter(Boolean) as Array<{
+      index: number;
+      name: string;
+      rate: number;
+      cost: number;
+    }>;
+
+    if (!isDraft && lossLines.length > 0) {
+      const detail = lossLines
+        .map(
+          (line) =>
+            `Line ${line.index} (${line.name}): sell ${formatMoney(line.rate)} vs cost ${formatMoney(line.cost)}`,
+        )
+        .join(" · ");
+      const confirmed = await confirmationPopup(
+        "Sale at a loss",
+        `Priced below ERP purchase cost — ${detail}. Continue and save anyway?`,
+      );
+      if (!confirmed?.isConfirmed) return;
     }
 
     if (!isDraft && !data.sourcePayment) {
@@ -612,6 +715,34 @@ export default function SaleCreate() {
             </button>
           </div>
 
+          {(() => {
+            const lossCount = (items || []).filter((line) => {
+              if (!line?.productId || line.variantRequired) return false;
+              const cost =
+                catalogCostBySku[skuMapKey(line.productId, line.variantId)];
+              return isSaleAtLoss(line.rate, cost);
+            }).length;
+            if (!lossCount) return null;
+            return (
+              <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 flex items-start gap-2.5">
+                <AlertTriangle
+                  size={18}
+                  className="text-amber-700 dark:text-amber-400 shrink-0 mt-0.5"
+                />
+                <div>
+                  <p className="text-sm font-bold text-amber-800 dark:text-amber-300">
+                    Loss warning
+                  </p>
+                  <p className="text-xs text-amber-800/90 dark:text-amber-300/90 mt-0.5">
+                    {lossCount} product line{lossCount === 1 ? "" : "s"}{" "}
+                    {lossCount === 1 ? "is" : "are"} priced below ERP purchase
+                    cost. Review highlighted lines before saving.
+                  </p>
+                </div>
+              </div>
+            );
+          })()}
+
           <div className="space-y-4">
             {fields.map((field, index) => {
               const line = items?.[index];
@@ -622,11 +753,21 @@ export default function SaleCreate() {
                 line?.quantity ?? 0,
                 line?.rate ?? 0,
               );
+              const lineCost = catalogCostBySku[lineSkuKey];
+              const atLoss = isSaleAtLoss(line?.rate, lineCost);
+              const lossPerUnit =
+                atLoss && lineCost != null
+                  ? Number(lineCost) - Number(line?.rate || 0)
+                  : 0;
 
               return (
                 <div
                   key={field.id}
-                  className="rounded-xl border border-border-main bg-card p-4 space-y-4"
+                  className={`rounded-xl border bg-card p-4 space-y-4 ${
+                    atLoss
+                      ? "border-amber-500/50 ring-1 ring-amber-500/20"
+                      : "border-border-main"
+                  }`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
@@ -731,7 +872,13 @@ export default function SaleCreate() {
                             ? "Loading price..."
                             : "e.g. 1300"
                         }
-                        className={`common-input ${errors.items?.[index]?.rate ? "border-red-500 focus:border-red-500" : ""}`}
+                        className={`common-input ${
+                          errors.items?.[index]?.rate
+                            ? "border-red-500 focus:border-red-500"
+                            : atLoss
+                              ? "border-amber-500 focus:border-amber-500"
+                              : ""
+                        }`}
                         {...register(`items.${index}.rate` as const, {
                           required: "Rate is required",
                           valueAsNumber: true,
@@ -744,7 +891,46 @@ export default function SaleCreate() {
                       <p className="mt-1 text-xs text-muted-foreground">
                         Line total: {formatMoney(lineTotal)}
                       </p>
+                      {atLoss ? (
+                        <div className="mt-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-2.5 py-2 flex items-start gap-2">
+                          <AlertTriangle
+                            size={14}
+                            className="text-amber-700 dark:text-amber-400 shrink-0 mt-0.5"
+                          />
+                          <p className="text-xs font-semibold text-amber-800 dark:text-amber-300">
+                            Selling at a loss
+                            {canViewPurchasePrice && lineCost != null
+                              ? ` — cost ${formatMoney(lineCost)}, below by ${formatMoney(lossPerUnit)} / unit`
+                              : " — rate is below ERP purchase cost"}
+                          </p>
+                        </div>
+                      ) : null}
                     </div>
+
+                    {canViewPurchasePrice && pid && !line?.variantRequired ? (
+                      <div className="md:col-span-2 lg:col-span-3">
+                        <label className="mb-2 block ui-form-label">
+                          Purchase cost (ERP)
+                        </label>
+                        <MissingPurchasePriceField
+                          rate={catalogCostBySku[skuMapKey(pid, line?.variantId)]}
+                          productName={
+                            line?.productName
+                              ? `${line.productName}${line.variantName ? ` · ${line.variantName}` : ""}`
+                              : undefined
+                          }
+                          onSave={(cost) =>
+                            saveCatalogCost(
+                              pid,
+                              line?.productName || "",
+                              line?.variantId || "",
+                              line?.variantName,
+                              cost,
+                            )
+                          }
+                        />
+                      </div>
+                    ) : null}
                   </div>
                 </div>
               );

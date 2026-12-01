@@ -67,7 +67,7 @@ export default function CommerceCashflow() {
         amount: Number(data.amount),
         entryDate: data.entryDate,
         enteredBy: data.enteredBy,
-        paymentSource: data.paymentSource,
+        paymentSource: data.paymentSource || "Cash",
         ...(data.mediaId ? { mediaId: data.mediaId } : {}),
       },
       () => refresh(),
@@ -79,12 +79,12 @@ export default function CommerceCashflow() {
     setSubmittingOut(true);
     await recordCashOut(
       {
-        purchaseId: data.purchaseId,
-        installment: data.installment.trim(),
+        supplierName: data.supplierName.trim(),
+        installment: data.installment?.trim() || "Full Payment",
         amount: Number(data.amount),
         entryDate: data.entryDate,
         enteredBy: data.enteredBy,
-        paymentSource: data.paymentSource,
+        paymentSource: data.paymentSource || "Cash",
         ...(data.mediaId ? { mediaId: data.mediaId } : {}),
       },
       () => refresh(),

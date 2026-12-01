@@ -278,6 +278,31 @@ export default function PurchaseView() {
                 </p>
               </div>
             </div>
+          ) : canViewPurchasePrice ? (
+            <div className="flex items-start gap-3 md:col-span-2">
+              <div className="p-2.5 rounded-lg bg-red-500/10 text-red-600 dark:text-red-400">
+                <AlertCircle size={18} />
+              </div>
+              <div>
+                <label className="text-xs font-bold text-red-700 dark:text-red-400 uppercase tracking-wide">
+                  Purchase price missing
+                </label>
+                <p className="text-sm font-semibold text-red-700 dark:text-red-400 mt-0.5">
+                  One or more products had no ERP cost when this purchase was
+                  saved.
+                </p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Set the cost in{" "}
+                  <Link
+                    to={siteRoutes.productCatalog}
+                    className="font-semibold text-red-700 dark:text-red-400 underline underline-offset-2"
+                  >
+                    Product Prices
+                  </Link>
+                  , then edit &amp; re-save this purchase to snapshot it.
+                </p>
+              </div>
+            </div>
           ) : null}
 
           <div className="flex items-start gap-3">
@@ -380,12 +405,23 @@ export default function PurchaseView() {
                     {canViewPurchasePrice ? (
                       <>
                         <td className="px-3 py-2">
-                          {item.rate != null ? formatMoney(item.rate) : "—"}
+                          {item.rate != null ? (
+                            formatMoney(item.rate)
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-xs font-bold text-red-700 dark:text-red-400 bg-red-500/10 border border-red-500/30 px-2 py-1 rounded-md">
+                              <AlertCircle size={12} />
+                              Price not set
+                            </span>
+                          )}
                         </td>
                         <td className="px-3 py-2">
-                          {item.lineTotal != null
-                            ? formatMoney(item.lineTotal)
-                            : "—"}
+                          {item.lineTotal != null ? (
+                            formatMoney(item.lineTotal)
+                          ) : (
+                            <span className="text-xs font-semibold text-red-700 dark:text-red-400">
+                              —
+                            </span>
+                          )}
                         </td>
                       </>
                     ) : null}

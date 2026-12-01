@@ -14,9 +14,25 @@ import {
 import useProductPrices from "../useHooks";
 import {
   ProductSku,
+  ProductSkuGroup,
   groupSkusByProduct,
   skuMapKey,
 } from "@/utils/helpers/models/product-sku";
+
+type PriceStatusFilter = "all" | "missing" | "set";
+
+const hasErpPrice = (price?: ProductPrice | null) =>
+  price?.rate != null && Number.isFinite(Number(price.rate)) && Number(price.rate) > 0;
+
+const groupPriceStatus = (
+  group: ProductSkuGroup,
+  map: Record<string, ProductPrice>,
+): "missing" | "partial" | "set" => {
+  const setCount = group.variants.filter((v) => hasErpPrice(map[v.skuKey])).length;
+  if (setCount <= 0) return "missing";
+  if (setCount >= group.variants.length) return "set";
+  return "partial";
+};
 import { formatSkuDetails } from "@/utils/helpers/models/product-sku-options";
 import {
   ProductPrice,
@@ -74,8 +90,14 @@ const formatDate = (value?: string | Date | null) => {
 };
 
 export default function ProductPricesListing() {
-  const { getProducts, getPriceMap, getHistory, upsertPrice, updateHistory } =
-    useProductPrices();
+  const {
+    getProducts,
+    getAllProducts,
+    getPriceMap,
+    getHistory,
+    upsertPrice,
+    updateHistory,
+  } = useProductPrices();
 
   const [products, setProducts] = useState<ProductSku[]>([]);
   const [totalElements, setTotalElements] = useState(0);
@@ -85,9 +107,16 @@ export default function ProductPricesListing() {
   const [loading, setLoading] = useState(true);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const groups = useMemo(() => groupSkusByProduct(products), [products]);
+  /** Full filtered product groups when status filter is active (client pagination). */
+  const [filteredGroupsCache, setFilteredGroupsCache] = useState<
+    ProductSkuGroup[] | null
+  >(null);
 
   const [searchVal, setSearchVal] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<PriceStatusFilter>("all");
+  const [appliedStatus, setAppliedStatus] =
+    useState<PriceStatusFilter>("all");
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
 
@@ -113,24 +142,61 @@ export default function ProductPricesListing() {
     setPriceMap(map);
   };
 
+  const applyStatusPage = (
+    allGroups: ProductSkuGroup[],
+    currentPage: number,
+    currentLimit: number,
+    status: PriceStatusFilter,
+  ) => {
+    const start = (currentPage - 1) * currentLimit;
+    const pageGroups = allGroups.slice(start, start + currentLimit);
+    setProducts(pageGroups.flatMap((g) => g.variants));
+    setTotalElements(allGroups.length);
+    if (status === "missing") {
+      const expand: Record<string, boolean> = {};
+      pageGroups.forEach((g) => {
+        expand[g.productId] = true;
+      });
+      setExpanded((prev) => ({ ...prev, ...expand }));
+    }
+  };
+
   const loadProducts = async (
     currentPage = page,
     currentLimit = limit,
     search = appliedSearch,
+    status: PriceStatusFilter = appliedStatus,
+    mapOverride?: Record<string, ProductPrice>,
     options: { manageLoading?: boolean } = { manageLoading: true },
   ) => {
     const manageLoading = options.manageLoading !== false;
     if (manageLoading) setLoading(true);
     try {
-      await getProducts(
-        setProducts,
-        {
-          limit: currentLimit,
-          offset: (currentPage - 1) * currentLimit,
-          ...(search ? { name: search } : {}),
-        },
-        setTotalElements,
-      );
+      if (status === "all") {
+        setFilteredGroupsCache(null);
+        await getProducts(
+          setProducts,
+          {
+            limit: currentLimit,
+            offset: (currentPage - 1) * currentLimit,
+            ...(search ? { name: search } : {}),
+          },
+          setTotalElements,
+        );
+        return;
+      }
+
+      const map = mapOverride || priceMap;
+      const { skus } = await getAllProducts(search ? { name: search } : {});
+      const allGroups = groupSkusByProduct(skus).filter((group) => {
+        const groupStatus = groupPriceStatus(group, map);
+        if (status === "missing") {
+          return groupStatus === "missing" || groupStatus === "partial";
+        }
+        return groupStatus === "set";
+      });
+      setFilteredGroupsCache(allGroups);
+      applyStatusPage(allGroups, currentPage, currentLimit, status);
     } finally {
       if (manageLoading) setLoading(false);
     }
@@ -140,10 +206,9 @@ export default function ProductPricesListing() {
     const bootstrap = async () => {
       setLoading(true);
       try {
-        await Promise.all([
-          loadPrices(),
-          loadProducts(1, limit, "", { manageLoading: false }),
-        ]);
+        const map = await getPriceMap();
+        setPriceMap(map);
+        await loadProducts(1, limit, "", "all", map, { manageLoading: false });
       } finally {
         setLoading(false);
       }
@@ -159,10 +224,7 @@ export default function ProductPricesListing() {
         const pid = sku.skuKey;
         if (next[pid] !== undefined) continue;
         const saved = priceMap[pid];
-        next[pid] =
-          saved?.rate != null && Number(saved.rate) > 0
-            ? String(Number(saved.rate))
-            : "";
+        next[pid] = hasErpPrice(saved) ? String(Number(saved.rate)) : "";
       }
       return next;
     });
@@ -170,22 +232,35 @@ export default function ProductPricesListing() {
 
   const handleApplyFilters = () => {
     setAppliedSearch(searchVal);
+    setAppliedStatus(statusFilter);
     setPage(1);
-    loadProducts(1, limit, searchVal);
+    loadProducts(1, limit, searchVal, statusFilter);
   };
 
   const handleResetFilters = () => {
     setSearchVal("");
     setAppliedSearch("");
+    setStatusFilter("all");
+    setAppliedStatus("all");
+    setFilteredGroupsCache(null);
     setPage(1);
-    loadProducts(1, limit, "");
+    loadProducts(1, limit, "", "all");
   };
 
   const onPageChange = (pageInfo: { selected: number; limit: number }) => {
     const nextPage = pageInfo.selected + 1;
     setPage(nextPage);
     setLimit(pageInfo.limit);
-    loadProducts(nextPage, pageInfo.limit, appliedSearch);
+    if (appliedStatus !== "all" && filteredGroupsCache) {
+      applyStatusPage(
+        filteredGroupsCache,
+        nextPage,
+        pageInfo.limit,
+        appliedStatus,
+      );
+      return;
+    }
+    loadProducts(nextPage, pageInfo.limit, appliedSearch, appliedStatus);
   };
 
   const handleSave = async (sku: ProductSku) => {
@@ -214,11 +289,15 @@ export default function ProductPricesListing() {
     setSavingId(null);
 
     if (ok) {
-      await loadPrices();
+      const map = await getPriceMap();
+      setPriceMap(map);
       setDrafts((prev) => ({
         ...prev,
         [pid]: String(rate),
       }));
+      if (appliedStatus !== "all") {
+        await loadProducts(page, limit, appliedSearch, appliedStatus, map);
+      }
     }
   };
 
@@ -335,20 +414,31 @@ export default function ProductPricesListing() {
           {formatPrice(sku.price)}
         </td>
         <td className="px-3 py-3">
-          <input
-            type="number"
-            step="0.01"
-            min="0.01"
-            placeholder="e.g. 4.5"
-            value={draft}
-            onChange={(e) => {
-              const cleaned = e.target.value
-                .replace(/[^\d.]/g, "")
-                .replace(/(\..*)\./g, "$1");
-              setDrafts((prev) => ({ ...prev, [pid]: cleaned }));
-            }}
-            className="common-input text-sm h-9 w-full max-w-[140px]"
-          />
+          <div className="space-y-1">
+            <input
+              type="number"
+              step="0.01"
+              min="0.01"
+              placeholder="Enter cost"
+              value={draft}
+              onChange={(e) => {
+                const cleaned = e.target.value
+                  .replace(/[^\d.]/g, "")
+                  .replace(/(\..*)\./g, "$1");
+                setDrafts((prev) => ({ ...prev, [pid]: cleaned }));
+              }}
+              className={`common-input text-sm h-9 w-full max-w-[140px] ${
+                !saved
+                  ? "border-red-500/70 focus:border-red-500 bg-red-500/5"
+                  : ""
+              }`}
+            />
+            {!saved ? (
+              <p className="text-[10px] font-bold uppercase tracking-wider text-red-700 dark:text-red-400">
+                Price not set
+              </p>
+            ) : null}
+          </div>
         </td>
         <td
           className={`px-3 py-3 text-sm whitespace-nowrap ${marginToneClass(margin)}`}
@@ -429,6 +519,26 @@ export default function ProductPricesListing() {
               className="common-input pl-10 pr-4 text-sm h-10 w-full"
             />
           </div>
+        </div>
+        <div className="flex flex-col items-start gap-1 w-full sm:w-auto min-w-[200px]">
+          <label
+            htmlFor="priceStatus"
+            className="text-xs text-foreground font-medium whitespace-nowrap"
+          >
+            Price status
+          </label>
+          <select
+            id="priceStatus"
+            value={statusFilter}
+            onChange={(e) =>
+              setStatusFilter(e.target.value as PriceStatusFilter)
+            }
+            className="common-input text-sm h-10 w-full cursor-pointer"
+          >
+            <option value="all">All products</option>
+            <option value="missing">Price not added</option>
+            <option value="set">Price added</option>
+          </select>
         </div>
         <div className="flex gap-2 w-full sm:w-auto justify-end min-w-[170px]">
           <Button
@@ -512,15 +622,16 @@ export default function ProductPricesListing() {
                           </td>
                           <td className="table-td">
                             <span
-                              className={`px-2.5 py-1 text-xs font-bold tracking-wide rounded-md border border-panel-border ${
+                              className={`px-2.5 py-1 text-xs font-bold tracking-wide rounded-md border ${
                                 allSet
-                                  ? "bg-success-bg text-success-text"
+                                  ? "bg-success-bg text-success-text border-panel-border"
                                   : ratesSet > 0
-                                    ? "bg-warning-bg text-warning-text"
-                                    : "bg-muted-foreground/5 text-muted-foreground"
+                                    ? "bg-warning-bg text-warning-text border-panel-border"
+                                    : "bg-red-500/10 text-red-700 dark:text-red-400 border-red-500/30"
                               }`}
                             >
                               {ratesSet} / {variantCount} set
+                              {!allSet ? " — missing" : ""}
                             </span>
                           </td>
                         </tr>

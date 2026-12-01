@@ -3,11 +3,12 @@ import { useForm } from "react-hook-form";
 import { ArrowUpCircle, Banknote, FileText, Loader2, Upload } from "lucide-react";
 import { useAppSelector } from "@/store/hooks";
 import { getLoggedInUserDisplayName } from "@/utils/helpers/common/logged-in-user";
-import { CASH_IN_PAYMENT_SOURCE_OPTIONS } from "@/utils/helpers/models/cashflow/cashflow.dto";
+// import { CASH_IN_PAYMENT_SOURCE_OPTIONS } from "@/utils/helpers/models/cashflow/cashflow.dto";
 import { getFilePathWithBackendUrl } from "@/utils/helpers/common/http-methods";
 import { errorToaster } from "@/utils/helpers/common/alert-service";
 import useCommerceCashflow from "../useHooks";
 
+/* Installment options — hidden for now
 const INSTALLMENT_OPTIONS = [
   "1st Installment",
   "2nd Installment",
@@ -21,9 +22,10 @@ const INSTALLMENT_OPTIONS = [
   "10th Installment",
   "Full / Final Payment (All Remaining)",
 ];
+*/
 
 export interface CommerceCashOutFormInputs {
-  purchaseId: string;
+  supplierName: string;
   installment: string;
   amount: string;
   entryDate: string;
@@ -33,9 +35,10 @@ export interface CommerceCashOutFormInputs {
   receiptUrl: string;
 }
 
-interface OutstandingPurchase {
+interface OutstandingVendor {
   id: string;
   label: string;
+  name?: string;
   balanceDue: number;
   amountPaid: number;
   total: number;
@@ -43,7 +46,7 @@ interface OutstandingPurchase {
 }
 
 interface CashOutFormProps {
-  purchases: OutstandingPurchase[];
+  purchases: OutstandingVendor[];
   onSubmit: (data: CommerceCashOutFormInputs) => Promise<void>;
   submitting: boolean;
 }
@@ -76,25 +79,25 @@ export default function CashOutForm({
     formState: { errors },
   } = useForm<CommerceCashOutFormInputs>({
     defaultValues: {
-      purchaseId: "",
-      installment: "1st Installment",
+      supplierName: "",
+      installment: "Full Payment",
       amount: "",
       entryDate: todayInput(),
       enteredBy: loggedInName,
-      paymentSource: "",
+      paymentSource: "Cash",
       mediaId: "",
       receiptUrl: "",
     },
   });
 
-  const purchaseId = watch("purchaseId");
-  const installment = watch("installment");
+  const supplierName = watch("supplierName");
   const receiptUrl = watch("receiptUrl");
-  const selected = purchases.find((p) => p.id === purchaseId);
-  const isFullOrAll =
-    installment === "Full / Final Payment (All Remaining)" ||
-    installment?.toLowerCase().startsWith("full") ||
-    installment?.toLowerCase().startsWith("all");
+  const selected = purchases.find(
+    (p) =>
+      p.supplierName === supplierName ||
+      p.name === supplierName ||
+      p.label === supplierName,
+  );
 
   useEffect(() => {
     if (loggedInName) {
@@ -106,16 +109,10 @@ export default function CashOutForm({
     if (!selected) return;
     if (selected.balanceDue > 0) {
       setValue("amount", String(selected.balanceDue));
+    } else {
+      setValue("amount", "");
     }
-  }, [selected?.id, setValue]);
-
-  useEffect(() => {
-    if (!selected || !isFullOrAll) return;
-    const due = Number(selected.balanceDue || 0);
-    if (due > 0) {
-      setValue("amount", String(due));
-    }
-  }, [isFullOrAll, selected?.id, selected?.balanceDue, setValue]);
+  }, [selected?.id, selected?.balanceDue, setValue]);
 
   const handleReceiptChange = async (
     e: React.ChangeEvent<HTMLInputElement>,
@@ -148,14 +145,18 @@ export default function CashOutForm({
       );
       return;
     }
+    if (due <= 0) {
+      errorToaster("This vendor has no outstanding balance due");
+      return;
+    }
     await onSubmit({ ...data, enteredBy: loggedInName || data.enteredBy });
     reset({
-      purchaseId: "",
-      installment: "1st Installment",
+      supplierName: "",
+      installment: "Full Payment",
       amount: "",
       entryDate: todayInput(),
       enteredBy: loggedInName,
-      paymentSource: "",
+      paymentSource: "Cash",
       mediaId: "",
       receiptUrl: "",
     });
@@ -170,39 +171,39 @@ export default function CashOutForm({
         <div>
           <h2 className="text-xl font-bold text-foreground">Cash Out</h2>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Pay vendor / supplier balance against a purchase
+            Pay vendor / supplier balance (applied FIFO across purchases)
           </p>
         </div>
       </div>
 
       <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-5">
         <div>
-          <label className="mb-2 block ui-form-label">SELECT PURCHASE</label>
+          <label className="mb-2 block ui-form-label">SELECT VENDOR</label>
           <select
             className="common-input cursor-pointer"
-            {...register("purchaseId", { required: "Purchase is required" })}
+            {...register("supplierName", { required: "Vendor is required" })}
           >
-            <option value="">Select a Purchase (vendor due)</option>
+            <option value="">Select a Vendor</option>
             {purchases.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.label}
+              <option key={p.id} value={p.supplierName || p.name || p.label}>
+                {p.name || p.label || p.supplierName}
               </option>
             ))}
           </select>
-          {errors.purchaseId && (
+          {errors.supplierName && (
             <p className="mt-1 text-xs text-danger-text font-semibold">
-              {errors.purchaseId.message}
+              {errors.supplierName.message}
             </p>
           )}
           {selected ? (
             <p className="mt-1.5 text-[11px] text-muted-foreground">
-              Vendor {selected.supplierName} · Paid{" "}
-              {Number(selected.amountPaid || 0).toLocaleString()} · Due{" "}
+              Paid {Number(selected.amountPaid || 0).toLocaleString()} · Due{" "}
               {Number(selected.balanceDue || 0).toLocaleString()}
             </p>
           ) : null}
         </div>
 
+        {/* Installment — hidden for now
         <div>
           <label className="mb-2 block ui-form-label">
             SELECT INSTALLMENT <span className="text-red-500">*</span>
@@ -228,33 +229,21 @@ export default function CashOutForm({
             </p>
           )}
         </div>
+        */}
+        <input type="hidden" {...register("installment")} />
 
         <div>
           <label className="mb-2 block ui-form-label">AMOUNT (PKR)</label>
-          {isFullOrAll && Number(selected?.balanceDue || 0) > 0 ? (
-            <div className="h-10 px-3 rounded-lg border border-emerald-500/30 bg-emerald-500/10 flex items-center justify-between text-emerald-700 dark:text-emerald-400 font-bold text-sm">
-              <span>
-                PKR {Number(selected?.balanceDue || 0).toLocaleString()}
-              </span>
-              <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 uppercase tracking-wide">
-                Full Auto-Settlement
-              </span>
-            </div>
-          ) : (
-            <input
-              type="number"
-              step="1"
-              placeholder="Enter Amount"
-              className="common-input"
-              {...register("amount", {
-                required: "Amount is required",
-                min: { value: 0.01, message: "Amount must be greater than 0" },
-              })}
-            />
-          )}
-          {isFullOrAll ? (
-            <input type="hidden" {...register("amount")} />
-          ) : null}
+          <input
+            type="number"
+            step="1"
+            placeholder="Enter Amount"
+            className="common-input"
+            {...register("amount", {
+              required: "Amount is required",
+              min: { value: 0.01, message: "Amount must be greater than 0" },
+            })}
+          />
           {errors.amount && (
             <p className="mt-1 text-xs text-danger-text font-semibold">
               {errors.amount.message}
@@ -288,6 +277,7 @@ export default function CashOutForm({
           </div>
         </div>
 
+        {/* Source of Payment — hidden for now
         <div>
           <label className="mb-2 block ui-form-label">
             Source of Payment <span className="text-red-500">*</span>
@@ -313,6 +303,8 @@ export default function CashOutForm({
             </p>
           )}
         </div>
+        */}
+        <input type="hidden" {...register("paymentSource")} />
 
         <div>
           <label className="mb-2 block ui-form-label">Upload Receipt</label>

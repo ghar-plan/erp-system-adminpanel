@@ -9,6 +9,7 @@ import {
   ProductLifespanAvailability,
 } from "@/utils/helpers/models/product-lifespans/product-lifespan.dto";
 import { extractSkusFromResponse } from "@/utils/helpers/models/product-sku-options";
+import { ProductSku } from "@/utils/helpers/models/product-sku";
 
 const useTimeSpan = () => {
   const getProducts = async (
@@ -25,6 +26,33 @@ const useTimeSpan = () => {
       setData([]);
       setTotalElements?.(0);
     }
+  };
+
+  /** Walk Gharplans product pages so status filters can run across the full catalog. */
+  const getAllProducts = async (params: { name?: string } = {}): Promise<{
+    skus: ProductSku[];
+    productTotal: number;
+  }> => {
+    const pageSize = 100;
+    let offset = 0;
+    let productTotal = Infinity;
+    const skus: ProductSku[] = [];
+
+    while (offset < productTotal) {
+      const response = await Gharplans_APIS.getProducts({
+        limit: pageSize,
+        offset,
+        ...(params.name ? { name: params.name } : {}),
+      });
+      const { status = false, data = [] } = response || {};
+      if (!status || !Array.isArray(data) || data.length === 0) break;
+      skus.push(...extractSkusFromResponse(response));
+      productTotal = Number(response?.total ?? offset + data.length);
+      offset += data.length;
+      if (data.length < pageSize) break;
+    }
+
+    return { skus, productTotal: Number.isFinite(productTotal) ? productTotal : 0 };
   };
 
   const getLifespanMap = async (): Promise<Record<string, ProductLifespan>> => {
@@ -83,6 +111,7 @@ const useTimeSpan = () => {
 
   return {
     getProducts,
+    getAllProducts,
     getLifespanMap,
     getByProduct,
     upsertLifespan,
