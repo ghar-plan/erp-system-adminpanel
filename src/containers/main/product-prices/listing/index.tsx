@@ -94,6 +94,7 @@ export default function ProductPricesListing() {
     getProducts,
     getAllProducts,
     getPriceMap,
+    reconcilePrices,
     getHistory,
     upsertPrice,
     updateHistory,
@@ -174,8 +175,12 @@ export default function ProductPricesListing() {
     try {
       if (status === "all") {
         setFilteredGroupsCache(null);
+        let pageSkus: ProductSku[] = [];
         await getProducts(
-          setProducts,
+          (skus: ProductSku[]) => {
+            pageSkus = skus;
+            setProducts(skus);
+          },
           {
             limit: currentLimit,
             offset: (currentPage - 1) * currentLimit,
@@ -183,11 +188,22 @@ export default function ProductPricesListing() {
           },
           setTotalElements,
         );
+        if (pageSkus.length) {
+          const remapped = await reconcilePrices(pageSkus);
+          if (remapped > 0 || !mapOverride) {
+            const map = await getPriceMap();
+            setPriceMap(map);
+          }
+        }
         return;
       }
 
-      const map = mapOverride || priceMap;
       const { skus } = await getAllProducts(search ? { name: search } : {});
+      if (skus.length) {
+        await reconcilePrices(skus);
+      }
+      const map = mapOverride || (await getPriceMap());
+      if (!mapOverride) setPriceMap(map);
       const allGroups = groupSkusByProduct(skus).filter((group) => {
         const groupStatus = groupPriceStatus(group, map);
         if (status === "missing") {
@@ -206,9 +222,22 @@ export default function ProductPricesListing() {
     const bootstrap = async () => {
       setLoading(true);
       try {
+        // Load catalog first so we can rematch ERP costs after Gharplans
+        // recreates variants (new ids) when Selling (GP) price is edited.
+        let pageSkus: ProductSku[] = [];
+        await getProducts(
+          (skus: ProductSku[]) => {
+            pageSkus = skus;
+            setProducts(skus);
+          },
+          { limit, offset: 0 },
+          setTotalElements,
+        );
+        if (pageSkus.length) {
+          await reconcilePrices(pageSkus);
+        }
         const map = await getPriceMap();
         setPriceMap(map);
-        await loadProducts(1, limit, "", "all", map, { manageLoading: false });
       } finally {
         setLoading(false);
       }
@@ -222,9 +251,16 @@ export default function ProductPricesListing() {
       const next = { ...prev };
       for (const sku of products) {
         const pid = sku.skuKey;
-        if (next[pid] !== undefined) continue;
         const saved = priceMap[pid];
-        next[pid] = hasErpPrice(saved) ? String(Number(saved.rate)) : "";
+        const existing = next[pid];
+        const hasTypedDraft =
+          existing !== undefined && String(existing).trim() !== "";
+        if (hasTypedDraft) continue;
+        if (hasErpPrice(saved)) {
+          next[pid] = String(Number(saved.rate));
+        } else if (existing === undefined) {
+          next[pid] = "";
+        }
       }
       return next;
     });
@@ -315,7 +351,11 @@ export default function ProductPricesListing() {
     });
     setEditingHistoryId(null);
     setHistoryLoading(true);
-    const rows = await getHistory(sku.productId, sku.variantId);
+    const rows = await getHistory(
+      sku.productId,
+      sku.variantId,
+      sku.variantName,
+    );
     setHistoryRows(rows);
     setHistoryLoading(false);
   };
@@ -381,7 +421,11 @@ export default function ProductPricesListing() {
     if (!ok) return;
 
     setEditingHistoryId(null);
-    const rows = await getHistory(historyProduct.id, historyProduct.variantId);
+    const rows = await getHistory(
+      historyProduct.id,
+      historyProduct.variantId,
+      historyProduct.variantName,
+    );
     setHistoryRows(rows);
     if (staysCurrent) {
       await loadPrices();

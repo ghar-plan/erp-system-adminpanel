@@ -1,28 +1,48 @@
 import {
   getRequest,
+  postRequest,
   putRequest,
   patchRequest,
   deleteRequest,
 } from "../../utils/helpers/common/http-methods";
 import { normalizeVariantId } from "../../utils/helpers/models/product-sku";
 
-const variantParams = (variantId?: string | null) => ({
+const variantParams = (
+  variantId?: string | null,
+  variantName?: string | null,
+) => ({
   variantId: normalizeVariantId(variantId),
+  ...(variantName ? { variantName } : {}),
 });
 
 export const ProductPrices_APIS = {
   getAll: (params: any = {}) => getRequest("/v1/product-prices", params),
   getMap: () => getRequest("/v1/product-prices/map"),
-  getByProduct: (productId: string, variantId?: string | null) =>
+  getByProduct: (
+    productId: string,
+    variantId?: string | null,
+    variantName?: string | null,
+  ) =>
     getRequest(
       `/v1/product-prices/product/${productId}`,
-      variantParams(variantId),
+      variantParams(variantId, variantName),
     ),
-  getHistory: (productId: string, variantId?: string | null) =>
+  getHistory: (
+    productId: string,
+    variantId?: string | null,
+    variantName?: string | null,
+  ) =>
     getRequest(
       `/v1/product-prices/product/${productId}/history`,
-      variantParams(variantId),
+      variantParams(variantId, variantName),
     ),
+  reconcile: (
+    variants: Array<{
+      productId: string;
+      variantId: string;
+      variantName?: string | null;
+    }>,
+  ) => postRequest("/v1/product-prices/reconcile", { variants }),
   upsert: (body: any) => putRequest("/v1/product-prices", body),
   updateHistory: (
     id: string,

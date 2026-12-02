@@ -65,13 +65,42 @@ const useProductPrices = () => {
     return {};
   };
 
+  /**
+   * After Gharplans recreates variants (new ids) on product/price update,
+   * remap ERP cost + history onto the current catalog variants.
+   */
+  const reconcilePrices = async (
+    skus: Array<{
+      productId: string;
+      variantId: string;
+      variantName?: string | null;
+    }>,
+  ): Promise<number> => {
+    if (!skus.length) return 0;
+    const response = await ProductPrices_APIS.reconcile(
+      skus.map((sku) => ({
+        productId: sku.productId,
+        variantId: sku.variantId,
+        variantName: sku.variantName,
+      })),
+    );
+    const { status = false, data = null } = response || {};
+    if (!status) return 0;
+    return Number((data as { remapped?: number })?.remapped || 0);
+  };
+
   /** Current ERP purchase/cost rate, or null when not configured. */
   const getCurrentRate = async (
     productId: string,
     variantId: string = "",
+    variantName?: string | null,
   ): Promise<number | null> => {
     if (!productId) return null;
-    const response = await ProductPrices_APIS.getByProduct(productId, variantId);
+    const response = await ProductPrices_APIS.getByProduct(
+      productId,
+      variantId,
+      variantName,
+    );
     const { status = false, data = null } = response || {};
     if (!status || !data) return null;
     const rate = Number((data as ProductPrice).rate);
@@ -81,9 +110,14 @@ const useProductPrices = () => {
   const getHistory = async (
     productId: string,
     variantId: string = "",
+    variantName?: string | null,
   ): Promise<ProductPriceHistory[]> => {
     if (!productId) return [];
-    const response = await ProductPrices_APIS.getHistory(productId, variantId);
+    const response = await ProductPrices_APIS.getHistory(
+      productId,
+      variantId,
+      variantName,
+    );
     const { status = false, data = [] } = response || {};
     if (status && Array.isArray(data)) return data as ProductPriceHistory[];
     return [];
@@ -145,6 +179,7 @@ const useProductPrices = () => {
     getProducts,
     getAllProducts,
     getPriceMap,
+    reconcilePrices,
     getCurrentRate,
     getHistory,
     upsertPrice,
