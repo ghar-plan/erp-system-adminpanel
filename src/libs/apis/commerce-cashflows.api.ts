@@ -8,6 +8,8 @@ export const CommerceCashflows_APIS = {
   createOut: (body: any) => postRequest("/v1/commerce-cashflows/out", body),
   getAllCombined: (params: any = {}) =>
     getRequest("/v1/commerce-cashflows", params),
+  getFilterOptions: () =>
+    getRequest("/v1/commerce-cashflows/filter-options"),
   getAllIn: (params: any = {}) =>
     getRequest("/v1/commerce-cashflows/in", params),
   getAllOut: (params: any = {}) =>

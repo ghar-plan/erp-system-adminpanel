@@ -4,13 +4,46 @@ import {
   errorToaster,
 } from "@/utils/helpers/common/alert-service";
 const useCommerceCashflow = () => {
-  const getCombinedList = async (setData: Function) => {
-    const response = await CommerceCashflows_APIS.getAllCombined();
-    const { status = false, data = [] } = response || {};
+  const getCombinedList = async (
+    setData: Function,
+    queryParams: any = {},
+    setTotalElements?: Function,
+    setTotals?: Function,
+  ) => {
+    const response = await CommerceCashflows_APIS.getAllCombined(queryParams);
+    const { status = false, data } = response || {};
     if (status && data) {
-      setData(Array.isArray(data) ? data : []);
+      const items = Array.isArray(data) ? data : data.data || [];
+      setData(items);
+      setTotalElements?.(
+        Number(response?.total ?? data.total ?? items.length) || 0,
+      );
+      setTotals?.({
+        totalIn: Number(data.totalIn || 0),
+        totalOut: Number(data.totalOut || 0),
+      });
     } else {
       setData([]);
+      setTotalElements?.(0);
+      setTotals?.({ totalIn: 0, totalOut: 0 });
+    }
+  };
+
+  const getFilterOptions = async (
+    setData: Function,
+  ) => {
+    const response = await CommerceCashflows_APIS.getFilterOptions();
+    const { status = false, data } = response || {};
+    if (status && data) {
+      setData({
+        parties: Array.isArray(data.parties) ? data.parties : [],
+        paymentSources: Array.isArray(data.paymentSources)
+          ? data.paymentSources
+          : [],
+        enteredBy: Array.isArray(data.enteredBy) ? data.enteredBy : [],
+      });
+    } else {
+      setData({ parties: [], paymentSources: [], enteredBy: [] });
     }
   };
 
@@ -92,6 +125,7 @@ const useCommerceCashflow = () => {
 
   return {
     getCombinedList,
+    getFilterOptions,
     getOutstandingSales,
     getOutstandingPurchases,
     recordCashIn,

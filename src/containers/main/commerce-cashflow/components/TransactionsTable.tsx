@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { ArrowDownCircle, ArrowUpCircle, Eye } from "lucide-react";
+import Button from "@/components/ui/Button";
 
 interface CommerceTx {
   id: string;
@@ -18,12 +19,34 @@ interface CommerceTx {
   receiptAdvanceAmount?: number | null;
 }
 
+interface FilterOptions {
+  parties: string[];
+  paymentSources: string[];
+  enteredBy: string[];
+}
+
 interface TransactionsTableProps {
   transactions: CommerceTx[];
+  totals: { totalIn: number; totalOut: number };
+  filterOptions: FilterOptions;
   filterType: string;
   setFilterType: (v: string) => void;
   filterSearch: string;
   setFilterSearch: (v: string) => void;
+  filterParty: string;
+  setFilterParty: (v: string) => void;
+  filterSource: string;
+  setFilterSource: (v: string) => void;
+  filterEnteredBy: string;
+  setFilterEnteredBy: (v: string) => void;
+  filterStartDate: string;
+  setFilterStartDate: (v: string) => void;
+  filterEndDate: string;
+  setFilterEndDate: (v: string) => void;
+  filterAdvanceOnly: string;
+  setFilterAdvanceOnly: (v: string) => void;
+  onApplyFilters: () => void;
+  onResetFilters: () => void;
 }
 
 const formatDate = (dateString: string | Date | null) => {
@@ -41,53 +64,165 @@ const formatDate = (dateString: string | Date | null) => {
 
 export default function TransactionsTable({
   transactions,
+  totals,
+  filterOptions,
   filterType,
   setFilterType,
   filterSearch,
   setFilterSearch,
+  filterParty,
+  setFilterParty,
+  filterSource,
+  setFilterSource,
+  filterEnteredBy,
+  setFilterEnteredBy,
+  filterStartDate,
+  setFilterStartDate,
+  filterEndDate,
+  setFilterEndDate,
+  filterAdvanceOnly,
+  setFilterAdvanceOnly,
+  onApplyFilters,
+  onResetFilters,
 }: TransactionsTableProps) {
-  const filtered = transactions.filter((tx) => {
-    if (filterType && filterType !== "ALL" && tx.type !== filterType) {
-      return false;
-    }
-    if (filterSearch.trim()) {
-      const q = filterSearch.trim().toLowerCase();
-      const hay = `${tx.party} ${tx.paymentSource || ""} ${tx.enteredBy || ""} ${tx.description || ""} ${tx.isAdvance ? "advance" : ""}`.toLowerCase();
-      if (!hay.includes(q)) return false;
-    }
-    return true;
-  });
-
-  const totalIn = filtered
-    .filter((t) => t.type === "CASH IN")
-    .reduce((s, t) => s + Number(t.amount || 0), 0);
-  const totalOut = filtered
-    .filter((t) => t.type === "CASH OUT")
-    .reduce((s, t) => s + Number(t.amount || 0), 0);
-
   return (
     <div className="bg-card border border-border-main rounded-xl shadow-xs overflow-hidden">
-      <div className="p-4 border-b border-border-main flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between">
+      <div className="p-4 border-b border-border-main flex flex-col gap-3">
         <h3 className="text-base font-bold text-foreground">
           Commerce Cashflow History
         </h3>
-        <div className="flex flex-wrap gap-2">
-          <select
-            className="common-input !w-auto min-w-[140px] cursor-pointer text-sm"
-            value={filterType}
-            onChange={(e) => setFilterType(e.target.value)}
-          >
-            <option value="ALL">All Types</option>
-            <option value="CASH IN">Cash In</option>
-            <option value="CASH OUT">Cash Out</option>
-          </select>
-          <input
-            type="search"
-            placeholder="Search customer, source..."
-            className="common-input !w-auto min-w-[200px] text-sm"
-            value={filterSearch}
-            onChange={(e) => setFilterSearch(e.target.value)}
-          />
+
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="flex flex-col gap-1 min-w-[140px]">
+            <label className="text-xs font-medium text-foreground">Type</label>
+            <select
+              className="common-input h-10 text-sm cursor-pointer"
+              value={filterType}
+              onChange={(e) => setFilterType(e.target.value)}
+            >
+              <option value="ALL">All Types</option>
+              <option value="CASH IN">Cash In</option>
+              <option value="CASH OUT">Cash Out</option>
+            </select>
+          </div>
+
+          <div className="flex flex-col gap-1 min-w-[180px] flex-1">
+            <label className="text-xs font-medium text-foreground">Search</label>
+            <input
+              type="search"
+              placeholder="Search customer, source, entered by…"
+              className="common-input h-10 text-sm"
+              value={filterSearch}
+              onChange={(e) => setFilterSearch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") onApplyFilters();
+              }}
+            />
+          </div>
+
+          <div className="flex flex-col gap-1 min-w-[160px]">
+            <label className="text-xs font-medium text-foreground">
+              Customer / Vendor
+            </label>
+            <select
+              className="common-input h-10 text-sm cursor-pointer"
+              value={filterParty}
+              onChange={(e) => setFilterParty(e.target.value)}
+            >
+              <option value="">All Parties</option>
+              {filterOptions.parties.map((party) => (
+                <option key={party} value={party}>
+                  {party}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex flex-col gap-1 min-w-[140px]">
+            <label className="text-xs font-medium text-foreground">Source</label>
+            <select
+              className="common-input h-10 text-sm cursor-pointer"
+              value={filterSource}
+              onChange={(e) => setFilterSource(e.target.value)}
+            >
+              <option value="">All Sources</option>
+              {filterOptions.paymentSources.map((source) => (
+                <option key={source} value={source}>
+                  {source}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex flex-col gap-1 min-w-[140px]">
+            <label className="text-xs font-medium text-foreground">
+              Entered By
+            </label>
+            <select
+              className="common-input h-10 text-sm cursor-pointer"
+              value={filterEnteredBy}
+              onChange={(e) => setFilterEnteredBy(e.target.value)}
+            >
+              <option value="">All Users</option>
+              {filterOptions.enteredBy.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex flex-col gap-1 min-w-[140px]">
+            <label className="text-xs font-medium text-foreground">From</label>
+            <input
+              type="date"
+              className="common-input h-10 text-sm"
+              value={filterStartDate}
+              onChange={(e) => setFilterStartDate(e.target.value)}
+            />
+          </div>
+
+          <div className="flex flex-col gap-1 min-w-[140px]">
+            <label className="text-xs font-medium text-foreground">To</label>
+            <input
+              type="date"
+              className="common-input h-10 text-sm"
+              value={filterEndDate}
+              onChange={(e) => setFilterEndDate(e.target.value)}
+            />
+          </div>
+
+          <div className="flex flex-col gap-1 min-w-[140px]">
+            <label className="text-xs font-medium text-foreground">
+              Advance
+            </label>
+            <select
+              className="common-input h-10 text-sm cursor-pointer"
+              value={filterAdvanceOnly}
+              onChange={(e) => setFilterAdvanceOnly(e.target.value)}
+            >
+              <option value="">All Entries</option>
+              <option value="true">Advance Only</option>
+              <option value="false">Exclude Advances</option>
+            </select>
+          </div>
+
+          <div className="flex gap-2">
+            <Button
+              variant="primary"
+              onClick={onApplyFilters}
+              className="h-10 text-xs px-5 font-semibold !py-0"
+            >
+              Apply
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={onResetFilters}
+              className="h-10 text-xs px-5 font-semibold !py-0"
+            >
+              Reset
+            </Button>
+          </div>
         </div>
       </div>
 
@@ -97,7 +232,7 @@ export default function TransactionsTable({
             Total Cash In
           </p>
           <p className="text-lg font-bold text-emerald-700 dark:text-emerald-400 mt-0.5">
-            PKR {totalIn.toLocaleString()}
+            PKR {Number(totals.totalIn || 0).toLocaleString()}
           </p>
         </div>
         <div className="rounded-lg border border-rose-500/20 bg-rose-500/5 px-4 py-3">
@@ -105,7 +240,7 @@ export default function TransactionsTable({
             Total Cash Out
           </p>
           <p className="text-lg font-bold text-rose-700 dark:text-rose-400 mt-0.5">
-            PKR {totalOut.toLocaleString()}
+            PKR {Number(totals.totalOut || 0).toLocaleString()}
           </p>
         </div>
       </div>
@@ -124,17 +259,17 @@ export default function TransactionsTable({
             </tr>
           </thead>
           <tbody>
-            {filtered.length === 0 ? (
+            {transactions.length === 0 ? (
               <tr>
                 <td
                   colSpan={7}
                   className="px-4 py-10 text-center text-muted-foreground"
                 >
-                  No commerce cashflow entries yet
+                  No commerce cashflow entries found
                 </td>
               </tr>
             ) : (
-              filtered.map((tx) => (
+              transactions.map((tx) => (
                 <tr
                   key={`${tx.type}-${tx.id}`}
                   className="border-b border-border-main/60 hover:bg-muted/20"
