@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import useStore from "@/hooks/useStore";
 import useFixedCosts from "../useHooks";
+import useEmployees from "@/containers/main/employees/useHooks";
 import { IoArrowBackOutline } from "react-icons/io5";
 import {
   FixedCostCategory,
@@ -11,6 +12,7 @@ import {
   FIXED_COST_CATEGORY_OPTIONS,
   FIXED_COST_PAYMENT_TYPE_OPTIONS,
 } from "@/utils/helpers/models/fixed-costs/fixed-cost.dto";
+import { Employee } from "@/utils/helpers/models/employees/employee.dto";
 import { errorToaster } from "@/utils/helpers/common/alert-service";
 import { getFilePathWithBackendUrl } from "@/utils/helpers/common/http-methods";
 import { Can } from "@/components/auth/Can";
@@ -20,6 +22,7 @@ import { siteRoutes } from "@/utils/helpers/enums/routes.enum";
 interface FixedCostFormInputs {
   category: FixedCostCategory | "";
   paymentType: FixedCostPaymentType | "";
+  employeeId: string;
   amount: number | string;
   date: string;
   remarks: string;
@@ -38,9 +41,12 @@ export default function FixedCostCreate() {
   const navigate = useNavigate();
   const { createFixedCost, getFixedCostById, updateFixedCost, uploadImage } =
     useFixedCosts();
+  const { getAllEmployees } = useEmployees();
   const { isLoading } = useStore();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploadingImage, setUploadingImage] = useState(false);
+  const [employees, setEmployees] = useState<Employee[]>([]);
+  const [loadingEmployees, setLoadingEmployees] = useState(false);
 
   const {
     register,
@@ -53,6 +59,7 @@ export default function FixedCostCreate() {
     defaultValues: {
       category: "",
       paymentType: "",
+      employeeId: "",
       amount: "",
       date: today(),
       remarks: "",
@@ -63,6 +70,22 @@ export default function FixedCostCreate() {
 
   const mediaId = watch("mediaId");
   const imageUrl = watch("imageUrl");
+  const category = watch("category");
+  const isSalary = category === FixedCostCategory.SALARY;
+
+  useEffect(() => {
+    if (!isSalary) {
+      setValue("employeeId", "");
+      return;
+    }
+    if (employees.length > 0) return;
+    setLoadingEmployees(true);
+    getAllEmployees((data: Employee[]) => {
+      setEmployees(Array.isArray(data) ? data : []);
+      setLoadingEmployees(false);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isSalary]);
 
   useEffect(() => {
     if (isEditMode && id) {
@@ -73,6 +96,7 @@ export default function FixedCostCreate() {
         reset({
           category: data?.category || "",
           paymentType: data?.paymentType || "",
+          employeeId: data?.employeeId || "",
           amount: data?.amount ?? "",
           date: data?.date ? String(data.date).slice(0, 10) : today(),
           remarks: data?.remarks || "",
@@ -120,6 +144,10 @@ export default function FixedCostCreate() {
       date: data.date,
       ...(data.remarks ? { remarks: data.remarks.trim() } : {}),
     };
+
+    if (data.category === FixedCostCategory.SALARY) {
+      payload.employeeId = data.employeeId;
+    }
 
     if (data.mediaId?.trim()) {
       payload.mediaId = data.mediaId.trim();
@@ -192,6 +220,42 @@ export default function FixedCostCreate() {
               </p>
             )}
           </div>
+
+          {isSalary ? (
+            <div>
+              <label className="mb-2 block ui-form-label">Employee</label>
+              <select
+                className={`common-input bg-card ${errors.employeeId ? "border-red-500 focus:border-red-500" : ""}`}
+                disabled={loadingEmployees}
+                {...register("employeeId", {
+                  required: isSalary ? "Employee is required" : false,
+                })}
+              >
+                <option value="">
+                  {loadingEmployees
+                    ? "Loading employees..."
+                    : employees.length
+                      ? "Select Employee"
+                      : "No employees found"}
+                </option>
+                {[...employees]
+                  .sort((a, b) =>
+                    String(a.name || "").localeCompare(String(b.name || "")),
+                  )
+                  .map((employee) => (
+                    <option key={employee.id} value={employee.id}>
+                      {employee.name}
+                      {employee.designation ? ` — ${employee.designation}` : ""}
+                    </option>
+                  ))}
+              </select>
+              {errors.employeeId && (
+                <p className="mt-1 text-xs text-danger-text font-semibold">
+                  {errors.employeeId.message}
+                </p>
+              )}
+            </div>
+          ) : null}
 
           <div>
             <label className="mb-2 block ui-form-label">Payment Type</label>

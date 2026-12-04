@@ -4,6 +4,7 @@ import { Plus, Search, Eye, Pencil, Trash2, Banknote } from "lucide-react";
 import useFixedCosts from "../useHooks";
 import {
   FixedCost,
+  FixedCostCategory,
   formatMoney,
   getCategoryLabel,
   getPaymentTypeLabel,
@@ -326,7 +327,13 @@ export default function FixedCostsListing() {
                         {(filters.page - 1) * filters.limit + index + 1}
                       </td>
                       <td className="table-td font-semibold text-foreground">
-                        {getCategoryLabel(item.category)}
+                        <div>{getCategoryLabel(item.category)}</div>
+                        {item.category === FixedCostCategory.SALARY &&
+                        item.employeeName ? (
+                          <div className="text-xs text-muted-foreground font-normal mt-0.5">
+                            {item.employeeName}
+                          </div>
+                        ) : null}
                       </td>
                       <td className="table-td">
                         <span

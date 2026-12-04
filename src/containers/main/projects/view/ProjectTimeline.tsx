@@ -280,9 +280,18 @@ export default function ProjectTimeline({
 
   const isCostPlus = paymentPlan === PaymentPlan.MARKUP;
   const marginRate = Number(markupPercentage);
-  const profit =
+  const marginProfit =
     isCostPlus && Number.isFinite(marginRate)
       ? Math.round(totalCost * (marginRate / 100))
+      : null;
+
+  // Cash position: received from client − total cost (own pocket if negative).
+  const profitLoss = Math.round(totalIn - totalCost);
+  const isInLoss = profitLoss < 0;
+  const isInProfit = profitLoss > 0;
+  const expectedProfit =
+    isLumpSum && decidedAmount > 0
+      ? Math.round(decidedAmount - totalCost)
       : null;
 
   const vendors = Array.from(
@@ -294,17 +303,40 @@ export default function ProjectTimeline({
   );
 
   const summaryCols =
-    isCostPlus && profit !== null
-      ? "sm:grid-cols-2 lg:grid-cols-5"
-      : "sm:grid-cols-2 lg:grid-cols-4";
+    isCostPlus && marginProfit !== null
+      ? "sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6"
+      : "sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5";
 
   return (
-    <div className="bg-card border border-border-main rounded-xl p-6 shadow-xs">
-      <div>
-        <h2 className="text-xl font-bold text-foreground">Project Cashflow</h2>
-        <p className="text-xs text-muted-foreground mt-0.5">
-          Chronological record of cash in, cash out, vendors, activities, and project updates.
-        </p>
+    <div
+      className={`rounded-xl p-6 shadow-xs border ${
+        isInLoss
+          ? "bg-red-50 dark:bg-red-950/30 border-red-300 dark:border-red-800"
+          : "bg-card border-border-main"
+      }`}
+    >
+      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-bold text-foreground">Project Cashflow</h2>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            Chronological record of cash in, cash out, vendors, activities, and project updates.
+          </p>
+        </div>
+        <div
+          className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-bold uppercase tracking-wider self-start ${
+            isInLoss
+              ? "bg-red-100 text-red-700 dark:bg-red-900/50 dark:text-red-300"
+              : isInProfit
+                ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300"
+                : "bg-muted-foreground/10 text-muted-foreground"
+          }`}
+        >
+          {isInLoss ? "In Loss" : isInProfit ? "In Profit" : "Break Even"}
+          <span className="normal-case tracking-normal">
+            {isInLoss ? "−" : ""}
+            {formatMoney(Math.abs(profitLoss))}
+          </span>
+        </div>
       </div>
 
       {isLumpSum ? (
@@ -392,17 +424,50 @@ export default function ProjectTimeline({
             Cash out + credit/partial
           </p>
         </button>
-        {isCostPlus && profit !== null ? (
+        {isCostPlus && marginProfit !== null ? (
           <div className="rounded-xl border border-border-main bg-panel-bg p-4">
             <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-              Profit
+              Margin Profit
             </p>
-            <p className="text-lg font-bold text-primary mt-1">{formatMoney(profit)}</p>
+            <p className="text-lg font-bold text-primary mt-1">{formatMoney(marginProfit)}</p>
             <p className="text-xs text-muted-foreground mt-0.5">
               Cost x {Number.isFinite(marginRate) ? marginRate : 0}% margin
             </p>
           </div>
         ) : null}
+        <div
+          className={`rounded-xl border p-4 ${
+            isInLoss
+              ? "border-red-300 bg-red-100/80 dark:border-red-800 dark:bg-red-950/40"
+              : isInProfit
+                ? "border-emerald-300 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/30"
+                : "border-border-main bg-panel-bg"
+          }`}
+        >
+          <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+            {isInLoss ? "Loss" : isInProfit ? "Profit" : "Profit / Loss"}
+          </p>
+          <p
+            className={`text-lg font-bold mt-1 ${
+              isInLoss
+                ? "text-red-600 dark:text-red-400"
+                : isInProfit
+                  ? "text-emerald-600 dark:text-emerald-400"
+                  : "text-foreground"
+            }`}
+          >
+            {isInLoss ? "−" : ""}
+            {formatMoney(Math.abs(profitLoss))}
+          </p>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            Received − total cost
+            {expectedProfit !== null
+              ? ` · Expected if fully paid: ${
+                  expectedProfit < 0 ? "−" : ""
+                }${formatMoney(Math.abs(expectedProfit))}`
+              : ""}
+          </p>
+        </div>
         <button
           type="button"
           onClick={() => showEntries("vendors")}

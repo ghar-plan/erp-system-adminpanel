@@ -73,6 +73,10 @@ export interface Project {
   managerName?: string | null;
   managerContactNumber?: string | null;
   status?: ProjectStatus | string | null;
+  totalIn?: number | null;
+  totalCost?: number | null;
+  profitLoss?: number | null;
+  isInLoss?: boolean;
   clientUserId?: string | null;
   client?: {
     id: string;

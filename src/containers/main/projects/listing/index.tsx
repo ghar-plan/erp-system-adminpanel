@@ -146,6 +146,7 @@ export default function ProjectListing() {
     "Manager",
     "Type (Design)",
     "Payment Plan",
+    "P/L",
     "Start Date",
     ...(showActions ? ["Actions"] : []),
   ];
@@ -353,10 +354,23 @@ export default function ProjectListing() {
                 </thead>
 
                 <tbody className="divide-y divide-border-main bg-card text-foreground">
-                  {projects.map((project, index) => (
+                  {projects.map((project, index) => {
+                    const profitLoss = Number(project?.profitLoss ?? 0);
+                    const isInLoss = Boolean(project?.isInLoss);
+                    const isInProfit = !isInLoss && profitLoss > 0;
+                    return (
                     <tr
                       key={project.id}
-                      className="hover:bg-muted-foreground/5 transition-colors"
+                      className={`transition-colors ${
+                        isInLoss
+                          ? "bg-red-50 dark:bg-red-950/40 hover:bg-red-100/80 dark:hover:bg-red-950/55"
+                          : "hover:bg-muted-foreground/5"
+                      }`}
+                      title={
+                        isInLoss
+                          ? "Project is in loss (spent more than received from client)"
+                          : undefined
+                      }
                     >
                       <td className="table-td">
                         {(filters.page - 1) * filters.limit + index + 1}
@@ -370,6 +384,24 @@ export default function ProjectListing() {
                       </td>
                       <td className="table-td">
                         {paymentPlanLabel(project?.paymentPlan)}
+                      </td>
+                      <td
+                        className={`table-td font-semibold ${
+                          isInLoss
+                            ? "text-red-600 dark:text-red-400"
+                            : isInProfit
+                              ? "text-emerald-600 dark:text-emerald-400"
+                              : "text-foreground"
+                        }`}
+                      >
+                        {isInLoss ? "Loss" : isInProfit ? "Profit" : "—"}
+                        {project?.profitLoss !== undefined &&
+                        project?.profitLoss !== null ? (
+                          <span className="block text-xs font-medium opacity-80">
+                            {isInLoss ? "−" : isInProfit ? "+" : ""}
+                            {`PKR ${Math.abs(profitLoss).toLocaleString("en-US")}`}
+                          </span>
+                        ) : null}
                       </td>
                       <td className="table-td">
                         {project?.startDate
@@ -451,7 +483,8 @@ export default function ProjectListing() {
                         </td>
                       ) : null}
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

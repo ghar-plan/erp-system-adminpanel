@@ -35,6 +35,8 @@ export interface FixedCost {
   amount: number;
   date: string;
   remarks?: string | null;
+  employeeId?: string | null;
+  employeeName?: string | null;
   mediaId?: string | null;
   media?: FixedCostMedia | null;
   created_at?: string;

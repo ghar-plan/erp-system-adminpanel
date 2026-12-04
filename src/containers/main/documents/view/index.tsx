@@ -175,6 +175,7 @@ export default function DocumentView() {
               </p>
             </div>
           </div>
+          {/* Bill Validity temporarily disabled
           {doc.type === "bill" && doc.validityDays ? (
             <div className="flex items-start gap-3">
               <div className="p-2.5 rounded-lg bg-warning-bg text-warning-text">
@@ -190,6 +191,7 @@ export default function DocumentView() {
               </div>
             </div>
           ) : null}
+          */}
         </div>
 
         <div className="border-t border-border-main pt-6 space-y-3">

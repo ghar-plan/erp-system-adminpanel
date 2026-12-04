@@ -11,6 +11,7 @@ import {
   FileText,
   Share2,
   Loader2,
+  Package,
 } from "lucide-react";
 import PurchaseLedger from "./purchase-ledger";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -298,7 +299,7 @@ export default function CustomerLedger() {
         params: buildPdfParams(),
         fileName: buildPdfFileName(),
         shareTitle: `Ledger Statement — ${titleName}`,
-        shareText: `Ledger Statement for ${titleName} (${periodText})\nTotal Billed: ${formatMoney(summary.totalAmount)}\nCash In: ${formatMoney(summary.totalPayment)}\nClosing Balance: ${formatMoney(summary.totalBalance)}`,
+        shareText: `Ledger Statement for ${titleName} (${periodText})\nMaterial Supplied: ${formatMoney(summary.totalAmount)}\nCash In: ${formatMoney(summary.totalPayment)}\nPayable: ${formatMoney(summary.totalBalance)}`,
       });
     } finally {
       setSharingPdf(false);
@@ -522,9 +523,9 @@ export default function CustomerLedger() {
             </div>
             <div className="bg-card border border-border-main p-4 rounded-xl shadow-xs">
               <div className="flex items-center gap-2 text-muted-foreground mb-2">
-                <Banknote size={16} />
+                <Package size={16} />
                 <span className="text-[10px] font-bold uppercase tracking-wider">
-                  Cash Out (Billed)
+                  Material Supplied
                 </span>
               </div>
               <p className="text-2xl font-bold text-foreground">
@@ -546,7 +547,7 @@ export default function CustomerLedger() {
               <div className="flex items-center gap-2 text-muted-foreground mb-2">
                 <Scale size={16} />
                 <span className="text-[10px] font-bold uppercase tracking-wider">
-                  Closing Balance
+                  Payable
                 </span>
               </div>
               <p className="text-2xl font-bold text-foreground">
@@ -569,7 +570,7 @@ export default function CustomerLedger() {
                           Particulars
                         </th>
                         <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider whitespace-nowrap text-right">
-                          Cash Out (Billed)
+                          Material Supplied
                         </th>
                         <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider whitespace-nowrap text-right">
                           Cash In (Paid)

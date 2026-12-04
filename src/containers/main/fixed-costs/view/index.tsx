@@ -14,6 +14,7 @@ import { IoArrowBackOutline } from "react-icons/io5";
 import useFixedCosts from "../useHooks";
 import {
   FixedCost,
+  FixedCostCategory,
   formatMoney,
   getCategoryLabel,
   getPaymentTypeLabel,
@@ -128,6 +129,22 @@ export default function FixedCostView() {
               </p>
             </div>
           </div>
+
+          {fixedCost.category === FixedCostCategory.SALARY ? (
+            <div className="flex items-start gap-3">
+              <div className="p-2.5 rounded-lg bg-accent-bg text-accent-text">
+                <Tag size={18} />
+              </div>
+              <div>
+                <label className="text-xs font-bold text-muted-foreground uppercase tracking-wide">
+                  Employee
+                </label>
+                <p className="text-sm font-semibold text-foreground mt-0.5">
+                  {fixedCost.employeeName || "--"}
+                </p>
+              </div>
+            </div>
+          ) : null}
 
           <div className="flex items-start gap-3">
             <div className="p-2.5 rounded-lg bg-warning-bg text-warning-text">

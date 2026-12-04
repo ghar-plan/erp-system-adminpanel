@@ -406,7 +406,7 @@ export default function SalesListing() {
           </div>
           <div className="min-w-0">
             <span className="text-[10px] font-bold text-muted-foreground block uppercase tracking-wider">
-              {profitNegative ? "Loss" : "Profit"}
+              {profitNegative ? "Gross Loss" : "Gross Profit"}
             </span>
             <span
               className={`text-xl font-bold mt-0.5 block ${
@@ -420,7 +420,7 @@ export default function SalesListing() {
               {formatMoney(Math.abs(profitValue))}
             </span>
             <span className="text-[11px] text-muted-foreground">
-              Sales minus product cost
+              (Selling − Purchase cost) × Qty
             </span>
           </div>
         </div>
@@ -741,7 +741,7 @@ export default function SalesListing() {
                         Brand
                       </th>
                       <th className="px-6 py-4 text-xs font-bold text-left text-muted-foreground uppercase tracking-wider whitespace-nowrap">
-                        Sales
+                        Transactions
                       </th>
                       <th className="px-6 py-4 text-xs font-bold text-left text-muted-foreground uppercase tracking-wider whitespace-nowrap">
                         Qty Sold
@@ -752,8 +752,11 @@ export default function SalesListing() {
                       <th className="px-6 py-4 text-xs font-bold text-left text-muted-foreground uppercase tracking-wider whitespace-nowrap">
                         Cost
                       </th>
-                      <th className="px-6 py-4 text-xs font-bold text-left text-muted-foreground uppercase tracking-wider whitespace-nowrap">
-                        Profit / Loss
+                      <th
+                        className="px-6 py-4 text-xs font-bold text-left text-muted-foreground uppercase tracking-wider whitespace-nowrap"
+                        title="(Selling Price − Purchase Cost) × Quantity"
+                      >
+                        Gross Profit
                       </th>
                       <th className="px-6 py-4 text-xs font-bold text-left text-muted-foreground uppercase tracking-wider whitespace-nowrap">
                         Actions
@@ -811,7 +814,7 @@ export default function SalesListing() {
                                 }
                                 className="text-xs font-semibold text-primary hover:underline cursor-pointer"
                               >
-                                View Sales
+                                View Transactions
                               </button>
                             ) : viewMode === "product" && row.productId ? (
                               <button
@@ -829,7 +832,7 @@ export default function SalesListing() {
                                 }
                                 className="text-xs font-semibold text-primary hover:underline cursor-pointer"
                               >
-                                View Sales
+                                View Transactions
                               </button>
                             ) : (
                               <span className="text-xs text-muted-foreground">--</span>

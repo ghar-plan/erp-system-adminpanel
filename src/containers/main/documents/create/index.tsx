@@ -182,13 +182,14 @@ export default function DocumentCreate({ type }: Props) {
       }
     }
 
-    if (isBill) {
-      const validityDays = Number(data.validityDays);
-      if (!Number.isInteger(validityDays) || validityDays < 1) {
-        errorToaster("Enter bill validity in days");
-        return;
-      }
-    }
+    // Bill validity (days) temporarily disabled
+    // if (isBill) {
+    //   const validityDays = Number(data.validityDays);
+    //   if (!Number.isInteger(validityDays) || validityDays < 1) {
+    //     errorToaster("Enter bill validity in days");
+    //     return;
+    //   }
+    // }
 
     setSubmitting(true);
     try {
@@ -203,7 +204,7 @@ export default function DocumentCreate({ type }: Props) {
         ...(customerName ? { customerName } : {}),
         ...(customerPhone ? { customerPhone } : {}),
         ...(customerAddress ? { customerAddress } : {}),
-        ...(isBill ? { validityDays: Number(data.validityDays) } : {}),
+        // ...(isBill ? { validityDays: Number(data.validityDays) } : {}),
         items: cleanedItems,
         deliveryCharges,
         ...(data.remarks?.trim() ? { remarks: data.remarks.trim() } : {}),
@@ -303,6 +304,7 @@ export default function DocumentCreate({ type }: Props) {
           </div>
         </div>
 
+        {/* Bill Validity (days) temporarily disabled
         {isBill ? (
           <div className="max-w-sm">
             <label className="mb-2 block ui-form-label">
@@ -332,6 +334,7 @@ export default function DocumentCreate({ type }: Props) {
             </p>
           </div>
         ) : null}
+        */}
 
         <div className="grid gap-6 grid-cols-1 md:grid-cols-2">
           <div>
