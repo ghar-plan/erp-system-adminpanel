@@ -37,13 +37,10 @@ const useCommerceCashflow = () => {
     if (status && data) {
       setData({
         parties: Array.isArray(data.parties) ? data.parties : [],
-        paymentSources: Array.isArray(data.paymentSources)
-          ? data.paymentSources
-          : [],
         enteredBy: Array.isArray(data.enteredBy) ? data.enteredBy : [],
       });
     } else {
-      setData({ parties: [], paymentSources: [], enteredBy: [] });
+      setData({ parties: [], enteredBy: [] });
     }
   };
 

@@ -56,6 +56,8 @@ interface LedgerEntry {
   sourcePayment: string;
   remarks: string | null;
   runningBalance: number;
+  paymentParts?: number[];
+  mergedCount?: number;
 }
 
 interface LedgerSummary {
@@ -97,12 +99,21 @@ export default function CustomerLedger() {
     setSearchParams(params, { replace: true });
   };
   const [customerTypes, setCustomerTypes] = useState<CustomerType[]>([]);
-  const [selectedCustomerTypeId, setSelectedCustomerTypeId] = useState(
+  // Draft = form values. Applied = last API query (title/summary follow applied only).
+  const [draftCustomerTypeId, setDraftCustomerTypeId] = useState(
     searchParams.get("customerTypeId") || "",
   );
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
-  const [sourcePayment, setSourcePayment] = useState(
+  const [draftStartDate, setDraftStartDate] = useState("");
+  const [draftEndDate, setDraftEndDate] = useState("");
+  const [draftSourcePayment, setDraftSourcePayment] = useState(
+    searchParams.get("sourcePayment") || "",
+  );
+  const [appliedCustomerTypeId, setAppliedCustomerTypeId] = useState(
+    searchParams.get("customerTypeId") || "",
+  );
+  const [appliedStartDate, setAppliedStartDate] = useState("");
+  const [appliedEndDate, setAppliedEndDate] = useState("");
+  const [appliedSourcePayment, setAppliedSourcePayment] = useState(
     searchParams.get("sourcePayment") || "",
   );
   const [page, setPage] = useState(1);
@@ -122,44 +133,13 @@ export default function CustomerLedger() {
   const [exportingPdf, setExportingPdf] = useState(false);
   const [sharingPdf, setSharingPdf] = useState(false);
 
-  useEffect(() => {
-    if (!canSales) return;
-    CustomerTypes_APIS.getAllWithoutPagination().then((response: any) => {
-      if (response?.status && Array.isArray(response.data)) {
-        const list: CustomerType[] = response.data;
-        setCustomerTypes(list);
-
-        const fromUrl = searchParams.get("customerTypeId");
-        const urlMatch =
-          fromUrl && list.some((ct) => ct.id === fromUrl) ? fromUrl : "";
-        setSelectedCustomerTypeId(urlMatch);
-        fetchLedger(1, limit, urlMatch, startDate, endDate, sourcePayment);
-      }
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    if (searchParams.get("tab") === "purchases") return;
-    const fromUrl = searchParams.get("customerTypeId") || "";
-    const sourceFromUrl = searchParams.get("sourcePayment") || "";
-    if (sourceFromUrl !== sourcePayment) {
-      setSourcePayment(sourceFromUrl);
-    }
-    if (fromUrl !== selectedCustomerTypeId) {
-      setSelectedCustomerTypeId(fromUrl);
-      fetchLedger(1, limit, fromUrl, startDate, endDate, sourceFromUrl);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchParams]);
-
   const fetchLedger = async (
     nextPage = page,
     nextLimit = limit,
-    customerTypeId = selectedCustomerTypeId,
-    from = startDate,
-    to = endDate,
-    paymentSource = sourcePayment,
+    customerTypeId = appliedCustomerTypeId,
+    from = appliedStartDate,
+    to = appliedEndDate,
+    paymentSource = appliedSourcePayment,
   ) => {
     setLoading(true);
     setHasQueried(true);
@@ -191,41 +171,91 @@ export default function CustomerLedger() {
       } else {
         setEntries([]);
         setTotalElements(0);
+        setLedgerCustomerType(null);
       }
     } finally {
       setLoading(false);
     }
   };
 
-  const handleApply = () => {
-    const params = new URLSearchParams(searchParams);
-    params.set("tab", "sales");
-    if (selectedCustomerTypeId) {
-      params.set("customerTypeId", selectedCustomerTypeId);
-    } else {
-      params.delete("customerTypeId");
+  useEffect(() => {
+    if (!canSales) return;
+    CustomerTypes_APIS.getAllWithoutPagination().then((response: any) => {
+      if (response?.status && Array.isArray(response.data)) {
+        const list: CustomerType[] = response.data;
+        setCustomerTypes(list);
+
+        const fromUrl = searchParams.get("customerTypeId");
+        const sourceFromUrl = searchParams.get("sourcePayment") || "";
+        const urlMatch =
+          fromUrl && list.some((ct) => ct.id === fromUrl) ? fromUrl : "";
+        setDraftCustomerTypeId(urlMatch);
+        setDraftSourcePayment(sourceFromUrl);
+        setAppliedCustomerTypeId(urlMatch);
+        setAppliedSourcePayment(sourceFromUrl);
+        fetchLedger(1, limit, urlMatch, "", "", sourceFromUrl);
+      }
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Deep-link / browser back: sync from URL and fetch once (not on draft dropdown changes).
+  useEffect(() => {
+    if (searchParams.get("tab") === "purchases") return;
+    const fromUrl = searchParams.get("customerTypeId") || "";
+    const sourceFromUrl = searchParams.get("sourcePayment") || "";
+    if (
+      fromUrl === appliedCustomerTypeId &&
+      sourceFromUrl === appliedSourcePayment
+    ) {
+      return;
     }
-    if (sourcePayment) {
-      params.set("sourcePayment", sourcePayment);
-    } else {
-      params.delete("sourcePayment");
-    }
-    setSearchParams(params);
+    setDraftCustomerTypeId(fromUrl);
+    setDraftSourcePayment(sourceFromUrl);
+    setAppliedCustomerTypeId(fromUrl);
+    setAppliedSourcePayment(sourceFromUrl);
     fetchLedger(
       1,
       limit,
-      selectedCustomerTypeId,
-      startDate,
-      endDate,
-      sourcePayment,
+      fromUrl,
+      appliedStartDate,
+      appliedEndDate,
+      sourceFromUrl,
     );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
+
+  const handleApply = () => {
+    const nextCustomerTypeId = draftCustomerTypeId;
+    const nextStart = draftStartDate;
+    const nextEnd = draftEndDate;
+    const nextSource = draftSourcePayment;
+
+    setAppliedCustomerTypeId(nextCustomerTypeId);
+    setAppliedStartDate(nextStart);
+    setAppliedEndDate(nextEnd);
+    setAppliedSourcePayment(nextSource);
+
+    const params = new URLSearchParams(searchParams);
+    params.set("tab", "sales");
+    if (nextCustomerTypeId) params.set("customerTypeId", nextCustomerTypeId);
+    else params.delete("customerTypeId");
+    if (nextSource) params.set("sourcePayment", nextSource);
+    else params.delete("sourcePayment");
+    setSearchParams(params, { replace: true });
+
+    fetchLedger(1, limit, nextCustomerTypeId, nextStart, nextEnd, nextSource);
   };
 
   const handleReset = () => {
-    setSelectedCustomerTypeId("");
-    setStartDate("");
-    setEndDate("");
-    setSourcePayment("");
+    setDraftCustomerTypeId("");
+    setDraftStartDate("");
+    setDraftEndDate("");
+    setDraftSourcePayment("");
+    setAppliedCustomerTypeId("");
+    setAppliedStartDate("");
+    setAppliedEndDate("");
+    setAppliedSourcePayment("");
     setPage(1);
     const params = new URLSearchParams(searchParams);
     params.set("tab", "sales");
@@ -237,7 +267,14 @@ export default function CustomerLedger() {
 
   const onPageChange = (pageInfo: { selected: number; limit: number }) => {
     const nextPage = pageInfo.selected + 1;
-    fetchLedger(nextPage, pageInfo.limit);
+    fetchLedger(
+      nextPage,
+      pageInfo.limit,
+      appliedCustomerTypeId,
+      appliedStartDate,
+      appliedEndDate,
+      appliedSourcePayment,
+    );
   };
 
   const formatDate = (dateString?: string | null) => {
@@ -253,19 +290,19 @@ export default function CustomerLedger() {
     }
   };
 
-  const isAllCustomers = !selectedCustomerTypeId;
+  const isAllCustomers = !appliedCustomerTypeId;
   const titleName = isAllCustomers
     ? "All Customers & Pickup Points"
     : ledgerCustomerType?.name ||
-      customerTypes.find((ct) => ct.id === selectedCustomerTypeId)?.name ||
+      customerTypes.find((ct) => ct.id === appliedCustomerTypeId)?.name ||
       "Customer / Pickup Point";
 
   const buildPdfParams = () => {
     const params: Record<string, any> = {};
-    if (selectedCustomerTypeId) params.customerTypeId = selectedCustomerTypeId;
-    if (startDate) params.startDate = startDate;
-    if (endDate) params.endDate = endDate;
-    if (sourcePayment) params.sourcePayment = sourcePayment;
+    if (appliedCustomerTypeId) params.customerTypeId = appliedCustomerTypeId;
+    if (appliedStartDate) params.startDate = appliedStartDate;
+    if (appliedEndDate) params.endDate = appliedEndDate;
+    if (appliedSourcePayment) params.sourcePayment = appliedSourcePayment;
     return params;
   };
 
@@ -291,8 +328,8 @@ export default function CustomerLedger() {
     setSharingPdf(true);
     try {
       const periodText =
-        startDate || endDate
-          ? `${startDate || "Start"} to ${endDate || "Present"}`
+        appliedStartDate || appliedEndDate
+          ? `${appliedStartDate || "Start"} to ${appliedEndDate || "Present"}`
           : "All Dates";
       await shareLedgerPdf({
         endpoint: Sales_APIS.exportLedgerPdfUrl(),
@@ -367,8 +404,8 @@ export default function CustomerLedger() {
           </label>
           <select
             id="customerTypeId"
-            value={selectedCustomerTypeId}
-            onChange={(e) => setSelectedCustomerTypeId(e.target.value)}
+            value={draftCustomerTypeId}
+            onChange={(e) => setDraftCustomerTypeId(e.target.value)}
             className="common-input text-sm h-10 w-full sm:w-72 bg-card"
           >
             <option value="">All</option>
@@ -393,8 +430,8 @@ export default function CustomerLedger() {
           <input
             id="startDate"
             type="date"
-            value={startDate}
-            onChange={(e) => setStartDate(e.target.value)}
+            value={draftStartDate}
+            onChange={(e) => setDraftStartDate(e.target.value)}
             className="common-input text-sm h-10 w-full sm:w-44 bg-card"
           />
         </div>
@@ -409,8 +446,8 @@ export default function CustomerLedger() {
           <input
             id="endDate"
             type="date"
-            value={endDate}
-            onChange={(e) => setEndDate(e.target.value)}
+            value={draftEndDate}
+            onChange={(e) => setDraftEndDate(e.target.value)}
             className="common-input text-sm h-10 w-full sm:w-44 bg-card"
           />
         </div>
@@ -424,8 +461,8 @@ export default function CustomerLedger() {
           </label>
           <select
             id="sourcePayment"
-            value={sourcePayment}
-            onChange={(e) => setSourcePayment(e.target.value)}
+            value={draftSourcePayment}
+            onChange={(e) => setDraftSourcePayment(e.target.value)}
             className="common-input text-sm h-10 w-full sm:w-44 bg-card"
           >
             <option value="">All Sources</option>
@@ -576,7 +613,7 @@ export default function CustomerLedger() {
                           Cash In (Paid)
                         </th>
                         <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider whitespace-nowrap text-right">
-                          Balance
+                          Running Balance
                         </th>
                         <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider whitespace-nowrap text-center">
                           Actions
@@ -607,7 +644,9 @@ export default function CustomerLedger() {
                                   </span>
                                 ) : null}
                                 <span className="font-medium text-foreground">
-                                  {entry.particulars || entry.productName || "--"}
+                                  {entry.particulars ||
+                                    entry.productName ||
+                                    "--"}
                                 </span>
                               </div>
                               {entry.telephone ? (
@@ -626,24 +665,31 @@ export default function CustomerLedger() {
                               {formatMoney(entry.runningBalance)}
                             </td>
                             <td className="px-4 py-3 whitespace-nowrap text-center">
-                              <CanIf
-                                permissions={[
-                                  PERMISSIONS.LEDGER_SALES,
-                                  PERMISSIONS.SALES_READ,
-                                ]}
-                                mode="any"
-                              >
-                                <Link
-                                  to={siteRoutes.salesView.replace(
-                                    ":id",
-                                    entry.saleId || entry.id,
-                                  )}
-                                  className="btn-action-edit inline-flex"
-                                  title="View sale"
+                              {entry.entryType !== "PAYMENT" &&
+                              (entry.saleId || entry.id) ? (
+                                <CanIf
+                                  permissions={[
+                                    PERMISSIONS.LEDGER_SALES,
+                                    PERMISSIONS.SALES_READ,
+                                  ]}
+                                  mode="any"
                                 >
-                                  <Eye size={16} />
-                                </Link>
-                              </CanIf>
+                                  <Link
+                                    to={siteRoutes.salesView.replace(
+                                      ":id",
+                                      entry.saleId || entry.id,
+                                    )}
+                                    className="btn-action-edit inline-flex"
+                                    title="View sale"
+                                  >
+                                    <Eye size={16} />
+                                  </Link>
+                                </CanIf>
+                              ) : (
+                                <span className="text-xs text-muted-foreground">
+                                  —
+                                </span>
+                              )}
                             </td>
                           </tr>
                         );

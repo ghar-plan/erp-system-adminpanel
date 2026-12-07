@@ -15,7 +15,6 @@ interface HistoryFilters {
   type: string;
   search: string;
   party: string;
-  paymentSource: string;
   enteredBy: string;
   startDate: string;
   endDate: string;
@@ -28,7 +27,6 @@ const emptyFilters: HistoryFilters = {
   type: "ALL",
   search: "",
   party: "",
-  paymentSource: "",
   enteredBy: "",
   startDate: "",
   endDate: "",
@@ -72,7 +70,6 @@ export default function CommerceCashflow() {
   const [totalElements, setTotalElements] = useState(0);
   const [filterOptions, setFilterOptions] = useState({
     parties: [] as string[],
-    paymentSources: [] as string[],
     enteredBy: [] as string[],
   });
   const [submittingIn, setSubmittingIn] = useState(false);
@@ -90,9 +87,6 @@ export default function CommerceCashflow() {
     if (filters.type && filters.type !== "ALL") queryParams.type = filters.type;
     if (filters.search.trim()) queryParams.search = filters.search.trim();
     if (filters.party.trim()) queryParams.party = filters.party.trim();
-    if (filters.paymentSource.trim()) {
-      queryParams.paymentSource = filters.paymentSource.trim();
-    }
     if (filters.enteredBy.trim()) {
       queryParams.enteredBy = filters.enteredBy.trim();
     }
@@ -138,7 +132,6 @@ export default function CommerceCashflow() {
     appliedFilters.type,
     appliedFilters.search,
     appliedFilters.party,
-    appliedFilters.paymentSource,
     appliedFilters.enteredBy,
     appliedFilters.startDate,
     appliedFilters.endDate,
@@ -292,10 +285,6 @@ export default function CommerceCashflow() {
           filterParty={draftFilters.party}
           setFilterParty={(v) =>
             setDraftFilters((prev) => ({ ...prev, party: v }))
-          }
-          filterSource={draftFilters.paymentSource}
-          setFilterSource={(v) =>
-            setDraftFilters((prev) => ({ ...prev, paymentSource: v }))
           }
           filterEnteredBy={draftFilters.enteredBy}
           setFilterEnteredBy={(v) =>

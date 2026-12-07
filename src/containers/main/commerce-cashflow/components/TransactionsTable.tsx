@@ -21,7 +21,6 @@ interface CommerceTx {
 
 interface FilterOptions {
   parties: string[];
-  paymentSources: string[];
   enteredBy: string[];
 }
 
@@ -35,8 +34,6 @@ interface TransactionsTableProps {
   setFilterSearch: (v: string) => void;
   filterParty: string;
   setFilterParty: (v: string) => void;
-  filterSource: string;
-  setFilterSource: (v: string) => void;
   filterEnteredBy: string;
   setFilterEnteredBy: (v: string) => void;
   filterStartDate: string;
@@ -72,8 +69,6 @@ export default function TransactionsTable({
   setFilterSearch,
   filterParty,
   setFilterParty,
-  filterSource,
-  setFilterSource,
   filterEnteredBy,
   setFilterEnteredBy,
   filterStartDate,
@@ -93,6 +88,20 @@ export default function TransactionsTable({
         </h3>
 
         <div className="flex flex-wrap items-end gap-3">
+          <div className="flex flex-col gap-1 min-w-[220px] flex-1">
+            <label className="text-xs font-medium text-foreground">Search</label>
+            <input
+              type="search"
+              placeholder="Search customer, vendor, entered by…"
+              className="common-input h-10 text-sm"
+              value={filterSearch}
+              onChange={(e) => setFilterSearch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") onApplyFilters();
+              }}
+            />
+          </div>
+
           <div className="flex flex-col gap-1 min-w-[140px]">
             <label className="text-xs font-medium text-foreground">Type</label>
             <select
@@ -104,20 +113,6 @@ export default function TransactionsTable({
               <option value="CASH IN">Cash In</option>
               <option value="CASH OUT">Cash Out</option>
             </select>
-          </div>
-
-          <div className="flex flex-col gap-1 min-w-[180px] flex-1">
-            <label className="text-xs font-medium text-foreground">Search</label>
-            <input
-              type="search"
-              placeholder="Search customer, source, entered by…"
-              className="common-input h-10 text-sm"
-              value={filterSearch}
-              onChange={(e) => setFilterSearch(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") onApplyFilters();
-              }}
-            />
           </div>
 
           <div className="flex flex-col gap-1 min-w-[160px]">
@@ -133,22 +128,6 @@ export default function TransactionsTable({
               {filterOptions.parties.map((party) => (
                 <option key={party} value={party}>
                   {party}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="flex flex-col gap-1 min-w-[140px]">
-            <label className="text-xs font-medium text-foreground">Source</label>
-            <select
-              className="common-input h-10 text-sm cursor-pointer"
-              value={filterSource}
-              onChange={(e) => setFilterSource(e.target.value)}
-            >
-              <option value="">All Sources</option>
-              {filterOptions.paymentSources.map((source) => (
-                <option key={source} value={source}>
-                  {source}
                 </option>
               ))}
             </select>
