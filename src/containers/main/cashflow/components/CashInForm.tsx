@@ -210,6 +210,8 @@ export default function CashInForm({
           setValue={setValue}
           narrow
           hideDate
+          // Source of payment is currently not required for Construction Cash In
+          hidePaymentSource={true}
         />
 
         <div className="flex gap-3">

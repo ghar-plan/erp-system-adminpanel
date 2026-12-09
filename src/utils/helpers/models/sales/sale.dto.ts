@@ -94,6 +94,8 @@ export interface Sale {
   status?: CommerceEntryStatus | string;
   remarks?: string | null;
   items?: SaleItem[];
+  /** Gross profit: Σ (selling − purchase cost) × qty */
+  profit?: number | null;
   created_at?: string;
   updated_at?: string;
 }

@@ -336,7 +336,7 @@ export default function CustomerLedger() {
         params: buildPdfParams(),
         fileName: buildPdfFileName(),
         shareTitle: `Ledger Statement — ${titleName}`,
-        shareText: `Ledger Statement for ${titleName} (${periodText})\nMaterial Supplied: ${formatMoney(summary.totalAmount)}\nCash In: ${formatMoney(summary.totalPayment)}\nPayable: ${formatMoney(summary.totalBalance)}`,
+        shareText: `Ledger Statement for ${titleName} (${periodText})\nMaterial Supplied: ${formatMoney(summary.totalAmount)}\nCash In: ${formatMoney(summary.totalPayment)}\nReceivables: ${formatMoney(summary.totalBalance)}`,
       });
     } finally {
       setSharingPdf(false);
@@ -584,7 +584,7 @@ export default function CustomerLedger() {
               <div className="flex items-center gap-2 text-muted-foreground mb-2">
                 <Scale size={16} />
                 <span className="text-[10px] font-bold uppercase tracking-wider">
-                  Payable
+                  Receivables
                 </span>
               </div>
               <p className="text-2xl font-bold text-foreground">

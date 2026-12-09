@@ -232,6 +232,22 @@ export default function CashOutForm({
       </div>
 
       <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-5">
+        <div>
+          <label className="mb-2 block ui-form-label">
+            Date <span className="text-red-500">*</span>
+          </label>
+          <input
+            type="date"
+            className={`common-input ${errors.entryDate ? "border-red-500 focus:border-red-500" : ""}`}
+            {...register("entryDate", { required: "Date is required" })}
+          />
+          {errors.entryDate && (
+            <p className="mt-1 text-xs text-danger-text font-semibold">
+              {errors.entryDate.message}
+            </p>
+          )}
+        </div>
+
         <div className="grid gap-5 grid-cols-1 md:grid-cols-2">
           <div className="md:col-span-2 space-y-3">
             <label className="mb-2 block ui-form-label">
@@ -615,6 +631,7 @@ export default function CashOutForm({
           watch={watch}
           setValue={setValue}
           isCashOut={true}
+          hideDate
           // Source of payment is currently not required for Construction Cash Out
           hidePaymentSource={true}
           totalAmount={Number(watch("amount") || 0)}

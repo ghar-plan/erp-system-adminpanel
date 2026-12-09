@@ -315,6 +315,7 @@ export default function SalesListing() {
     "Products",
     "Qty",
     "Amount",
+    "Gross Profit",
     "Payment",
     "Balance",
     "Source",
@@ -903,6 +904,19 @@ export default function SalesListing() {
                             : Number(sale?.payment || 0) +
                                 Number(sale?.balance || 0),
                         )}
+                      </td>
+                      <td
+                        className={`table-td font-semibold ${
+                          Number(sale?.profit || 0) > 0
+                            ? "text-emerald-600 dark:text-emerald-400"
+                            : Number(sale?.profit || 0) < 0
+                              ? "text-red-600 dark:text-red-400"
+                              : "text-foreground"
+                        }`}
+                        title="(Selling Price − Purchase Cost) × Quantity"
+                      >
+                        {Number(sale?.profit || 0) < 0 ? "-" : ""}
+                        {formatMoney(Math.abs(Number(sale?.profit || 0)))}
                       </td>
                       <td className="table-td">{formatMoney(sale?.payment)}</td>
                       <td className="table-td font-semibold">
