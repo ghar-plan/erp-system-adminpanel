@@ -90,6 +90,31 @@ const useClientContracts = () => {
     }
   };
 
+  /** Update without navigating away (for multi-doc edit save). */
+  const updateClientContractSilent = async (id: string, body: any) => {
+    const response = await Contracts_APIS.update(id, body);
+    return Boolean(response?.status);
+  };
+
+  /** Create without navigating away (for multi-doc edit save). */
+  const createClientContractSilent = async (body: any) => {
+    const response = await Contracts_APIS.create({
+      ...body,
+      type: "client",
+    });
+    return Boolean(response?.status);
+  };
+
+  const getAllClientContracts = async () => {
+    const response = await Contracts_APIS.getAllWithoutPagination({
+      type: "client",
+    });
+    if (response?.status && Array.isArray(response.data)) {
+      return response.data;
+    }
+    return [];
+  };
+
   const deleteClientContract = async (id: string, callback?: Function) => {
     const result = await confirmationPopup(
       `Delete Client Contract`,
@@ -125,9 +150,12 @@ const useClientContracts = () => {
   return {
     getClientContracts,
     getClientContractById,
+    getAllClientContracts,
     createClientContract,
+    createClientContractSilent,
     createClientContractsBatch,
     updateClientContract,
+    updateClientContractSilent,
     deleteClientContract,
     uploadContractPdf,
   };
