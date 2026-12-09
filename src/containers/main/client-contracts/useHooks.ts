@@ -50,6 +50,36 @@ const useClientContracts = () => {
     }
   };
 
+  /** Create multiple client documents (main / payment plan / others) in one go. */
+  const createClientContractsBatch = async (
+    items: Array<Record<string, any>>,
+  ) => {
+    if (!items.length) {
+      errorToaster("Add at least one document to upload");
+      return;
+    }
+
+    for (const body of items) {
+      const response = await Contracts_APIS.create({
+        ...body,
+        type: "client",
+      });
+      if (!response?.status) {
+        errorToaster(
+          response?.message || "Failed to create one of the client documents",
+        );
+        return;
+      }
+    }
+
+    successToaster(
+      items.length === 1
+        ? "Client contract created successfully"
+        : `${items.length} client documents created successfully`,
+    );
+    navigate(siteRoutes.clientContracts);
+  };
+
   const updateClientContract = async (id: string, body: any) => {
     const response = await Contracts_APIS.update(id, body);
     const { status = false, message = "" } = response || {};
@@ -96,6 +126,7 @@ const useClientContracts = () => {
     getClientContracts,
     getClientContractById,
     createClientContract,
+    createClientContractsBatch,
     updateClientContract,
     deleteClientContract,
     uploadContractPdf,

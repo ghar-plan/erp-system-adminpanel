@@ -519,7 +519,7 @@ export default function ProjectsView() {
 
         <AccordionSection
           title="Client Contract"
-          description="Drawing and/or contract PDF linked to this project."
+          description="Main contract, payment plan, and other project documents."
           open={!!openSections.clientContract}
           onToggle={() => toggleSection("clientContract")}
         >
@@ -529,9 +529,15 @@ export default function ProjectsView() {
                 const pdfUrl = contract.media?.url
                   ? getFilePathWithBackendUrl(contract.media.url)
                   : "";
-                const drawingUrl = contract.drawingMedia?.url
-                  ? getFilePathWithBackendUrl(contract.drawingMedia.url)
-                  : "";
+                const kind = contract.clientDocumentKind || "main";
+                const title =
+                  kind === "drawing"
+                    ? "Drawing PDF"
+                    : kind === "payment_plan"
+                      ? "Payment Plan"
+                      : kind === "other" && contract.description?.trim()
+                        ? contract.description.trim()
+                        : "Main Contract";
                 return (
                   <div
                     key={contract.id}
@@ -543,7 +549,7 @@ export default function ProjectsView() {
                       </div>
                       <div className="min-w-0">
                         <p className="text-sm font-semibold text-foreground">
-                          Client Contract
+                          {title}
                         </p>
                         <p className="text-xs text-muted-foreground mt-0.5">
                           Added {formatDate(contract.created_at)}
@@ -551,17 +557,6 @@ export default function ProjectsView() {
                       </div>
                     </div>
                     <div className="flex flex-wrap gap-2">
-                      {drawingUrl ? (
-                        <a
-                          href={drawingUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center justify-center gap-1.5 h-9 px-4 rounded-md bg-primary/10 text-primary text-sm font-semibold hover:bg-primary/20 shrink-0"
-                        >
-                          <FileText size={15} />
-                          View Drawing PDF
-                        </a>
-                      ) : null}
                       {pdfUrl ? (
                         <a
                           href={pdfUrl}
@@ -570,14 +565,13 @@ export default function ProjectsView() {
                           className="inline-flex items-center justify-center gap-1.5 h-9 px-4 rounded-md bg-primary text-white text-sm font-semibold hover:opacity-95 shrink-0"
                         >
                           <FileText size={15} />
-                          View Contract PDF
+                          View PDF
                         </a>
-                      ) : null}
-                      {!drawingUrl && !pdfUrl ? (
+                      ) : (
                         <span className="text-sm text-muted-foreground">
                           No file
                         </span>
-                      ) : null}
+                      )}
                     </div>
                   </div>
                 );

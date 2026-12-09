@@ -10,6 +10,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { PERMISSIONS } from "@/utils/helpers/permissions/permission-constants";
 import { getFilePathWithBackendUrl } from "@/utils/helpers/common/http-methods";
 import { siteRoutes } from "@/utils/helpers/enums/routes.enum";
+import { resolveClientDocumentLabel } from "../document-kind";
 
 interface ClientContractFilters {
   search: string;
@@ -97,7 +98,8 @@ export default function ClientContractsListing() {
   const columns = [
     "Sr No.",
     "Project",
-    "Attachments",
+    "Document",
+    "PDF",
     "Date",
     ...(showActions ? ["Actions"] : []),
   ];
@@ -191,9 +193,6 @@ export default function ClientContractsListing() {
                     const pdfUrl = contract.media?.url
                       ? getFilePathWithBackendUrl(contract.media.url)
                       : "";
-                    const drawingUrl = contract.drawingMedia?.url
-                      ? getFilePathWithBackendUrl(contract.drawingMedia.url)
-                      : "";
                     return (
                       <tr
                         key={contract.id}
@@ -205,32 +204,23 @@ export default function ClientContractsListing() {
                         <td className="table-td font-semibold text-foreground">
                           {contract.project?.siteName || "—"}
                         </td>
+                        <td className="table-td font-semibold text-foreground">
+                          {resolveClientDocumentLabel(contract)}
+                        </td>
                         <td className="table-td">
-                          <div className="flex flex-wrap items-center gap-3">
-                            {drawingUrl ? (
-                              <a
-                                href={drawingUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1.5 text-primary font-semibold hover:underline"
-                              >
-                                <FileText size={15} />
-                                Drawing PDF
-                              </a>
-                            ) : null}
-                            {pdfUrl ? (
-                              <a
-                                href={pdfUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1.5 text-primary font-semibold hover:underline"
-                              >
-                                <FileText size={15} />
-                                Contract PDF
-                              </a>
-                            ) : null}
-                            {!drawingUrl && !pdfUrl ? "—" : null}
-                          </div>
+                          {pdfUrl ? (
+                            <a
+                              href={pdfUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 text-primary font-semibold hover:underline"
+                            >
+                              <FileText size={15} />
+                              View PDF
+                            </a>
+                          ) : (
+                            "—"
+                          )}
                         </td>
                         <td className="table-td">{formatDate(contract.created_at)}</td>
                         {showActions ? (
