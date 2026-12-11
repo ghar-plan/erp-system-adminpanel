@@ -60,10 +60,17 @@ interface SupplierOption {
 
 export default function PurchaseLedger() {
   const [suppliers, setSuppliers] = useState<SupplierOption[]>([]);
-  const [selectedSupplier, setSelectedSupplier] = useState("");
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
-  const [sourcePayment, setSourcePayment] = useState("");
+  // Draft = form values. Applied = last API query (title/summary follow applied only).
+  const [draftSupplier, setDraftSupplier] = useState("");
+  const [draftProductSearch, setDraftProductSearch] = useState("");
+  const [draftStartDate, setDraftStartDate] = useState("");
+  const [draftEndDate, setDraftEndDate] = useState("");
+  const [draftSourcePayment, setDraftSourcePayment] = useState("");
+  const [appliedSupplier, setAppliedSupplier] = useState("");
+  const [appliedProductSearch, setAppliedProductSearch] = useState("");
+  const [appliedStartDate, setAppliedStartDate] = useState("");
+  const [appliedEndDate, setAppliedEndDate] = useState("");
+  const [appliedSourcePayment, setAppliedSourcePayment] = useState("");
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(25);
   const [totalElements, setTotalElements] = useState(0);
@@ -79,23 +86,14 @@ export default function PurchaseLedger() {
   const [exportingPdf, setExportingPdf] = useState(false);
   const [sharingPdf, setSharingPdf] = useState(false);
 
-  useEffect(() => {
-    PurchaseSuppliers_APIS.getAll().then((response: any) => {
-      if (response?.status && Array.isArray(response.data)) {
-        setSuppliers(response.data);
-      }
-    });
-    fetchLedger(1, limit, "", "", "", "");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   const fetchLedger = async (
     nextPage = page,
     nextLimit = limit,
-    supplierName = selectedSupplier,
-    from = startDate,
-    to = endDate,
-    paymentSource = sourcePayment,
+    supplierName = appliedSupplier,
+    from = appliedStartDate,
+    to = appliedEndDate,
+    paymentSource = appliedSourcePayment,
+    product = appliedProductSearch,
   ) => {
     setLoading(true);
     setHasQueried(true);
@@ -105,6 +103,7 @@ export default function PurchaseLedger() {
         offset: (nextPage - 1) * nextLimit,
       };
       if (supplierName) params.supplierName = supplierName;
+      if (product?.trim()) params.search = product.trim();
       if (from) params.startDate = from;
       if (to) params.endDate = to;
       if (paymentSource) params.sourcePayment = paymentSource;
@@ -132,21 +131,65 @@ export default function PurchaseLedger() {
     }
   };
 
+  useEffect(() => {
+    PurchaseSuppliers_APIS.getAll().then((response: any) => {
+      if (response?.status && Array.isArray(response.data)) {
+        setSuppliers(response.data);
+      }
+    });
+    fetchLedger(1, limit, "", "", "", "", "");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const handleApply = () => {
-    fetchLedger(1, limit, selectedSupplier, startDate, endDate, sourcePayment);
+    const nextSupplier = draftSupplier;
+    const nextProduct = draftProductSearch;
+    const nextStart = draftStartDate;
+    const nextEnd = draftEndDate;
+    const nextSource = draftSourcePayment;
+
+    setAppliedSupplier(nextSupplier);
+    setAppliedProductSearch(nextProduct);
+    setAppliedStartDate(nextStart);
+    setAppliedEndDate(nextEnd);
+    setAppliedSourcePayment(nextSource);
+
+    fetchLedger(
+      1,
+      limit,
+      nextSupplier,
+      nextStart,
+      nextEnd,
+      nextSource,
+      nextProduct,
+    );
   };
 
   const handleReset = () => {
-    setSelectedSupplier("");
-    setStartDate("");
-    setEndDate("");
-    setSourcePayment("");
+    setDraftSupplier("");
+    setDraftProductSearch("");
+    setDraftStartDate("");
+    setDraftEndDate("");
+    setDraftSourcePayment("");
+    setAppliedSupplier("");
+    setAppliedProductSearch("");
+    setAppliedStartDate("");
+    setAppliedEndDate("");
+    setAppliedSourcePayment("");
     setPage(1);
-    fetchLedger(1, limit, "", "", "", "");
+    fetchLedger(1, limit, "", "", "", "", "");
   };
 
   const onPageChange = (pageInfo: { selected: number; limit: number }) => {
-    fetchLedger(pageInfo.selected + 1, pageInfo.limit);
+    fetchLedger(
+      pageInfo.selected + 1,
+      pageInfo.limit,
+      appliedSupplier,
+      appliedStartDate,
+      appliedEndDate,
+      appliedSourcePayment,
+      appliedProductSearch,
+    );
   };
 
   const formatDate = (dateString?: string | null) => {
@@ -162,21 +205,23 @@ export default function PurchaseLedger() {
     }
   };
 
-  const isAllSuppliers = !selectedSupplier;
+  const isAllSuppliers = !appliedSupplier;
   const canExportAmounts = summary.totalAmount !== null;
 
   const buildPdfParams = () => {
     const params: Record<string, any> = {};
-    if (selectedSupplier) params.supplierName = selectedSupplier;
-    if (startDate) params.startDate = startDate;
-    if (endDate) params.endDate = endDate;
-    if (sourcePayment) params.sourcePayment = sourcePayment;
+    if (appliedSupplier) params.supplierName = appliedSupplier;
+    if (appliedProductSearch.trim())
+      params.search = appliedProductSearch.trim();
+    if (appliedStartDate) params.startDate = appliedStartDate;
+    if (appliedEndDate) params.endDate = appliedEndDate;
+    if (appliedSourcePayment) params.sourcePayment = appliedSourcePayment;
     return params;
   };
 
   const buildPdfFileName = () => {
     const dateStr = new Date().toISOString().split("T")[0].replace(/-/g, "_");
-    return `Purchase_Ledger_${sanitizePdfFileName(selectedSupplier || "All_Suppliers")}_${dateStr}.pdf`;
+    return `Purchase_Ledger_${sanitizePdfFileName(appliedSupplier || "All_Suppliers")}_${dateStr}.pdf`;
   };
 
   const handleDownloadPdf = async () => {
@@ -195,10 +240,10 @@ export default function PurchaseLedger() {
   const handleSharePdf = async () => {
     setSharingPdf(true);
     try {
-      const party = selectedSupplier || "All Suppliers";
+      const party = appliedSupplier || "All Suppliers";
       const periodText =
-        startDate || endDate
-          ? `${startDate || "Start"} to ${endDate || "Present"}`
+        appliedStartDate || appliedEndDate
+          ? `${appliedStartDate || "Start"} to ${appliedEndDate || "Present"}`
           : "All Dates";
       await shareLedgerPdf({
         endpoint: Purchases_APIS.exportLedgerPdfUrl(),
@@ -221,8 +266,8 @@ export default function PurchaseLedger() {
           </label>
           <select
             id="supplierName"
-            value={selectedSupplier}
-            onChange={(e) => setSelectedSupplier(e.target.value)}
+            value={draftSupplier}
+            onChange={(e) => setDraftSupplier(e.target.value)}
             className="common-input text-sm h-10 w-full sm:w-72 bg-card"
           >
             <option value="">All</option>
@@ -234,6 +279,32 @@ export default function PurchaseLedger() {
           </select>
         </div>
 
+        <div className="flex flex-col items-start gap-1 w-full sm:w-auto flex-1 sm:flex-initial min-w-[220px]">
+          <label
+            htmlFor="purchaseProductSearch"
+            className="text-xs text-foreground font-medium whitespace-nowrap"
+          >
+            Product
+          </label>
+          <div className="relative w-full sm:w-64">
+            <Package
+              size={14}
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none"
+            />
+            <input
+              id="purchaseProductSearch"
+              type="text"
+              value={draftProductSearch}
+              onChange={(e) => setDraftProductSearch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") handleApply();
+              }}
+              placeholder="Search product..."
+              className="common-input text-sm h-10 w-full pl-9 bg-card"
+            />
+          </div>
+        </div>
+
         <div className="flex flex-col items-start gap-1 w-full sm:w-auto min-w-[160px]">
           <label htmlFor="purchaseStartDate" className="text-xs text-foreground font-medium">
             From
@@ -241,8 +312,8 @@ export default function PurchaseLedger() {
           <input
             id="purchaseStartDate"
             type="date"
-            value={startDate}
-            onChange={(e) => setStartDate(e.target.value)}
+            value={draftStartDate}
+            onChange={(e) => setDraftStartDate(e.target.value)}
             className="common-input text-sm h-10 w-full sm:w-44 bg-card"
           />
         </div>
@@ -254,8 +325,8 @@ export default function PurchaseLedger() {
           <input
             id="purchaseEndDate"
             type="date"
-            value={endDate}
-            onChange={(e) => setEndDate(e.target.value)}
+            value={draftEndDate}
+            onChange={(e) => setDraftEndDate(e.target.value)}
             className="common-input text-sm h-10 w-full sm:w-44 bg-card"
           />
         </div>
@@ -266,8 +337,8 @@ export default function PurchaseLedger() {
           </label>
           <select
             id="purchaseSourcePayment"
-            value={sourcePayment}
-            onChange={(e) => setSourcePayment(e.target.value)}
+            value={draftSourcePayment}
+            onChange={(e) => setDraftSourcePayment(e.target.value)}
             className="common-input text-sm h-10 w-full sm:w-44 bg-card"
           >
             <option value="">All Sources</option>
@@ -311,7 +382,7 @@ export default function PurchaseLedger() {
                   <>
                     Ledger for{" "}
                     <span className="font-semibold text-foreground">
-                      {selectedSupplier}
+                      {appliedSupplier}
                     </span>
                   </>
                 )}

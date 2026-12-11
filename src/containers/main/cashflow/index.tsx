@@ -216,7 +216,7 @@ export default function Cashflow() {
     setSubmittingIn(true);
     const payload = {
       projectId: data.projectId,
-      installment: data.installment,
+      installment: data.installment || "",
       amount: Number(data.amount),
       ...buildPaymentDetailsPayload(data),
     };

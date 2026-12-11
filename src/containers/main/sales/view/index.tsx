@@ -461,9 +461,11 @@ export default function SaleView() {
                     <th className="px-3 py-2 text-left text-xs font-bold uppercase tracking-wider text-muted-foreground">
                       Date
                     </th>
+                    {/* Installment — temporarily hidden
                     <th className="px-3 py-2 text-left text-xs font-bold uppercase tracking-wider text-muted-foreground">
                       Installment
                     </th>
+                    */}
                     <th className="px-3 py-2 text-left text-xs font-bold uppercase tracking-wider text-muted-foreground">
                       Source
                     </th>
@@ -484,7 +486,9 @@ export default function SaleView() {
                       <td className="px-3 py-2 whitespace-nowrap">
                         {formatDate(row.entryDate)}
                       </td>
+                      {/* Installment — temporarily hidden
                       <td className="px-3 py-2">{row.installment || "—"}</td>
+                      */}
                       <td className="px-3 py-2">{row.paymentSource || "—"}</td>
                       <td className="px-3 py-2 text-right font-semibold">
                         {formatMoney(row.amount)}

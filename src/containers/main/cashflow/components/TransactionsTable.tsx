@@ -352,13 +352,25 @@ export default function TransactionsTable({
           <div className="p-5 rounded-xl border border-primary/20 bg-primary/5 flex items-center justify-between shadow-sm">
             <div>
               <p className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Total Cash In</p>
-              <p className="text-2xl font-bold text-primary mt-1">PKR {totals.totalIn.toLocaleString()}</p>
+              <p className="text-2xl font-bold text-primary mt-1">
+                PKR{" "}
+                {Number(totals.totalIn || 0).toLocaleString("en-US", {
+                  minimumFractionDigits: 0,
+                  maximumFractionDigits: 0,
+                })}
+              </p>
             </div>
           </div>
           <div className="p-5 rounded-xl border border-warning-text/20 bg-warning-bg/10 flex items-center justify-between shadow-sm">
             <div>
               <p className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Total Cash Out / Material In</p>
-              <p className="text-2xl font-bold text-warning-text mt-1">PKR {totals.totalOut.toLocaleString()}</p>
+              <p className="text-2xl font-bold text-warning-text mt-1">
+                PKR{" "}
+                {Number(totals.totalOut || 0).toLocaleString("en-US", {
+                  minimumFractionDigits: 0,
+                  maximumFractionDigits: 0,
+                })}
+              </p>
             </div>
           </div>
         </div>
@@ -380,15 +392,19 @@ export default function TransactionsTable({
                 <th className="px-6 py-4 text-xs font-bold text-left text-muted-foreground uppercase tracking-wider whitespace-nowrap">
                   TYPE
                 </th>
+                {/* STATUS — temporarily hidden
                 <th className="px-6 py-4 text-xs font-bold text-left text-muted-foreground uppercase tracking-wider whitespace-nowrap">
                   STATUS
                 </th>
+                */}
                 <th className="px-6 py-4 text-xs font-bold text-left text-muted-foreground uppercase tracking-wider whitespace-nowrap">
                   VENDOR / CLIENT
                 </th>
+                {/* SOURCE — temporarily hidden
                 <th className="px-6 py-4 text-xs font-bold text-left text-muted-foreground uppercase tracking-wider whitespace-nowrap">
                   SOURCE
                 </th>
+                */}
                 <th className="px-6 py-4 text-xs font-bold text-right text-muted-foreground uppercase tracking-wider whitespace-nowrap">
                   AMOUNT
                 </th>
@@ -430,6 +446,7 @@ export default function TransactionsTable({
                           : "Cash Out / Material In"}
                       </span>
                     </td>
+                    {/* STATUS — temporarily hidden
                     <td className="table-td whitespace-nowrap">
                       {tx?.status === "Resolved" ? (
                         <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
@@ -447,7 +464,9 @@ export default function TransactionsTable({
                         </span>
                       )}
                     </td>
+                    */}
                     <td className="table-td">{tx?.vendorClient || "--"}</td>
+                    {/* SOURCE — temporarily hidden
                     <td className="table-td">
                       <div className="flex flex-col">
                         <span className="font-semibold text-foreground">
@@ -479,6 +498,7 @@ export default function TransactionsTable({
                         )}
                       </div>
                     </td>
+                    */}
                     <td className="table-td font-bold text-foreground text-right whitespace-nowrap">
                       {tx?.amount !== undefined
                         ? `PKR ${tx.amount.toLocaleString("en-US", { minimumFractionDigits: 0 })}`
@@ -553,7 +573,7 @@ export default function TransactionsTable({
               ) : (
                 <tr>
                   <td
-                    colSpan={showActions ? 8 : 7}
+                    colSpan={showActions ? 6 : 5}
                     className="px-6 py-10 text-center text-sm text-muted-foreground  "
                   >
                     No transactions recorded yet.

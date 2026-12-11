@@ -9,19 +9,20 @@ import { TransactionStatus } from "@/utils/helpers/models/cashflow/cashflow.dto"
 import { useAppSelector } from "@/store/hooks";
 import { getLoggedInUserDisplayName } from "@/utils/helpers/common/logged-in-user";
 
-const INSTALLMENT_OPTIONS = [
-  "1st Installment",
-  "2nd Installment",
-  "3rd Installment",
-  "4th Installment",
-  "5th Installment",
-  "6th Installment",
-  "7th Installment",
-  "8th Installment",
-  "9th Installment",
-  "10th Installment",
-  "Final Payment",
-];
+// SELECT INSTALLMENT UI is commented out — restore with the select field below
+// const INSTALLMENT_OPTIONS = [
+//   "1st Installment",
+//   "2nd Installment",
+//   "3rd Installment",
+//   "4th Installment",
+//   "5th Installment",
+//   "6th Installment",
+//   "7th Installment",
+//   "8th Installment",
+//   "9th Installment",
+//   "10th Installment",
+//   "Final Payment",
+// ];
 
 interface CashInFormInputs {
   projectId: string;
@@ -74,11 +75,12 @@ export default function CashInForm({
     },
   });
 
-  const currentInstallment = watch("installment");
-  const installmentOptions =
-    currentInstallment && !INSTALLMENT_OPTIONS.includes(currentInstallment)
-      ? [currentInstallment, ...INSTALLMENT_OPTIONS]
-      : INSTALLMENT_OPTIONS;
+  // SELECT INSTALLMENT UI is commented out — keep helpers for when it is re-enabled
+  // const currentInstallment = watch("installment");
+  // const installmentOptions =
+  //   currentInstallment && !INSTALLMENT_OPTIONS.includes(currentInstallment)
+  //     ? [currentInstallment, ...INSTALLMENT_OPTIONS]
+  //     : INSTALLMENT_OPTIONS;
 
   React.useEffect(() => {
     if (editData) {
@@ -162,6 +164,7 @@ export default function CashInForm({
           )}
         </div>
 
+        {/* SELECT INSTALLMENT — temporarily hidden for Construction Cash In
         <div>
           <label className="mb-2 block ui-form-label">SELECT INSTALLMENT</label>
           <select
@@ -183,6 +186,7 @@ export default function CashInForm({
             </p>
           )}
         </div>
+        */}
 
         <div>
           <label className="mb-2 block ui-form-label">AMOUNT (PKR)</label>

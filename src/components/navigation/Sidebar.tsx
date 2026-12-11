@@ -1,7 +1,7 @@
 import React, { ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 import { useSelector } from "react-redux";
-import logo from "../../assets/images/others/logo.png";
+import logo from "../../assets/images/logo/logo.png";
 import useStore from "../../hooks/useStore";
 
 interface SidebarProps {
@@ -68,15 +68,20 @@ const Sidebar: React.FC<SidebarProps> = ({ children }) => {
       >
         <div className="min-w-[272px] h-full">
           <nav className="h-full flex flex-col bg-transparent">
-            <div className="flex justify-between items-center relative h-20 border-b border-white/10">
-              <img
-                src={logo}
-                className="overflow-hidden transition-all w-40 h-12 mx-auto filter brightness-0 invert"
-                alt="Logo"
-              />
+            <div className="relative flex h-20 items-center justify-center border-b border-white/10 px-4">
+              <div className="flex flex-row items-center justify-center gap-2.5">
+                <img
+                  src={logo}
+                  className="h-11 w-11 shrink-0 object-contain rounded-md"
+                  alt="Gharplans"
+                />
+                <span className="text-white font-semibold text-2xl leading-none tracking-tight whitespace-nowrap">
+                  Gharplans ERP
+                </span>
+              </div>
               <button
                 onClick={handleExpandSidebar}
-                className="absolute z-10 top-6 right-5 block md:hidden cursor-pointer border border-white/20 hover:bg-white/10 px-3 py-1 rounded-lg text-white transition-colors"
+                className="absolute z-10 top-1/2 right-5 -translate-y-1/2 block md:hidden cursor-pointer border border-white/20 hover:bg-white/10 px-3 py-1 rounded-lg text-white transition-colors"
               >
                 ✕
               </button>

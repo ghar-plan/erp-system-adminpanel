@@ -438,26 +438,24 @@ export default function CashOutForm({
             )}
           </div>
 
-          {/* Commented out for the time being: ITEM NAME / DESCRIPTION is not required
           <div>
             <label className="mb-2 block ui-form-label">
-              ITEM NAME / DESCRIPTION {isTransportation && <span className="text-muted-foreground font-normal lowercase">(optional)</span>}
+              ITEM NAME / DESCRIPTION{" "}
+              <span className="text-muted-foreground font-normal lowercase">
+                (optional)
+              </span>
             </label>
             <input
               type="text"
-              placeholder={isTransportation ? "e.g. Transportation charges (optional)" : "e.g. 5000 Grade A Bricks"}
+              placeholder={
+                isTransportation
+                  ? "e.g. Transportation charges (optional)"
+                  : "e.g. 5000 Grade A Bricks"
+              }
               className="common-input"
-              {...register("items", {
-                required: !isTransportation ? "Description is required" : false,
-              })}
+              {...register("items")}
             />
-            {errors.items && (
-              <p className="mt-1 text-xs text-danger-text font-semibold">
-                {errors.items.message}
-              </p>
-            )}
           </div>
-          */}
         </div>
 
         <div

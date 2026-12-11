@@ -18,9 +18,7 @@ import {
   Sale,
   COMMERCE_ENTRY_STATUS_OPTIONS,
   computeSaleSubtotal,
-  formatSaleBrandsLabel,
   formatSaleProductsLabel,
-  isDraftEntry,
 } from "@/utils/helpers/models/sales/sale.dto";
 import {
   formatMoney,
@@ -308,10 +306,7 @@ export default function SalesListing() {
   const columns = [
     "Sr No.",
     "Date",
-    "Status",
-    "Brand",
-    "Customer Type",
-    "Customer Name",
+    // Status / Brand / Customer Type / Customer Name — shown on sale detail only
     "Products",
     "Qty",
     "Amount",
@@ -875,6 +870,7 @@ export default function SalesListing() {
                         {(filters.page - 1) * filters.limit + index + 1}
                       </td>
                       <td className="table-td">{formatDate(sale?.date)}</td>
+                      {/* Status / Brand / Customer Type / Customer Name — detail only
                       <td className="table-td">
                         <span
                           className={`px-2.5 py-1 text-xs font-bold tracking-wide rounded-md ${
@@ -891,6 +887,7 @@ export default function SalesListing() {
                         {sale?.customerType?.name || "--"}
                       </td>
                       <td className="table-td">{sale?.customerName || "--"}</td>
+                      */}
                       <td className="table-td max-w-[260px]">
                         <span className="line-clamp-2" title={formatSaleProductsLabel(sale)}>
                           {formatSaleProductsLabel(sale)}

@@ -257,9 +257,11 @@ export default function CashflowView() {
               <h3 className="text-xl font-bold text-foreground mt-0.5">
                 {formatMoney(totalAmount).replace("PKR ", "")}
               </h3>
+              {/* Source of Payment — temporarily hidden
               <span className="text-[11px] text-muted-foreground">
                 Source: {entry.paymentSource || "--"}
               </span>
+              */}
             </div>
           </div>
         </div>
@@ -337,12 +339,14 @@ export default function CashflowView() {
               label="Entered By"
               value={entry.enteredBy}
             />
+            {/* Source of Payment — temporarily hidden
             <DetailItem
               icon={<Landmark size={20} />}
               iconClass="bg-primary/10 text-primary"
               label="Source of Payment"
               value={entry.paymentSource}
             />
+            */}
             <DetailItem
               icon={<Clock size={20} />}
               iconClass={isPending ? "bg-amber-500/10 text-amber-600" : "bg-emerald-500/10 text-emerald-600"}
@@ -427,12 +431,14 @@ export default function CashflowView() {
                   label="Material/Service"
                   value={entry.job?.name || entry.activity?.name}
                 />
+                {/* Work Stage — temporarily hidden
                 <DetailItem
                   icon={<Layers size={20} />}
                   iconClass="bg-accent-bg text-accent-text"
                   label="Work Stage"
                   value={entry.workStage?.name || entry.activity?.workStage}
                 />
+                */}
                 <DetailItem
                   icon={<Package size={20} />}
                   iconClass="bg-warning-bg text-warning-text"

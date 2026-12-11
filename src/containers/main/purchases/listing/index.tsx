@@ -14,9 +14,7 @@ import {
   Purchase,
   COMMERCE_ENTRY_STATUS_OPTIONS,
   formatMoney,
-  formatPurchaseBrandsLabel,
   formatPurchaseProductsLabel,
-  isDraftEntry,
   SOURCE_PAYMENT_OPTIONS,
 } from "@/utils/helpers/models/purchases/purchase.dto";
 import Pagination from "@/components/particles/table/pagination";
@@ -167,8 +165,7 @@ export default function PurchasesListing() {
 
   const columns = [
     "Sr No.",
-    "Status",
-    "Brand",
+    // Status / Brand — shown on purchase detail only
     "Supplier",
     "Product",
     "Quantity",
@@ -426,6 +423,7 @@ export default function PurchasesListing() {
                       <td className="table-td">
                         {(filters.page - 1) * filters.limit + index + 1}
                       </td>
+                      {/* Status / Brand — detail only
                       <td className="table-td">
                         <span
                           className={`px-2.5 py-1 text-xs font-bold tracking-wide rounded-md ${
@@ -440,6 +438,7 @@ export default function PurchasesListing() {
                       <td className="table-td">
                         {formatPurchaseBrandsLabel(purchase)}
                       </td>
+                      */}
                       <td className="table-td font-semibold text-foreground">
                         {purchase?.supplierName || "--"}
                       </td>

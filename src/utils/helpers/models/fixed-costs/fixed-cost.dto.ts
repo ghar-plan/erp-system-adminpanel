@@ -2,6 +2,7 @@ export enum FixedCostCategory {
   WAREHOUSE_RENT = "warehouse_rent",
   ELECTRICITY_BILLS = "electricity_bills",
   SALARY = "salary",
+  TRANSPORTATION = "transportation",
   OTHER = "other",
 }
 
@@ -14,6 +15,7 @@ export const FIXED_COST_CATEGORY_OPTIONS = [
   { value: FixedCostCategory.WAREHOUSE_RENT, label: "Warehouse Rent" },
   { value: FixedCostCategory.ELECTRICITY_BILLS, label: "Electricity Bills" },
   { value: FixedCostCategory.SALARY, label: "Salary" },
+  { value: FixedCostCategory.TRANSPORTATION, label: "Transportation" },
   { value: FixedCostCategory.OTHER, label: "Other" },
 ] as const;
 
