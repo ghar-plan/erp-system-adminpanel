@@ -1,13 +1,18 @@
 import React, { useEffect } from "react";
 import AppRoutes from "./routes";
 import useHttp from "@/hooks/useHttp";
+import axios from "@/utils/helpers/common/axios.config";
 
 function App() {
   const { configureHeaders, configureInterceptors } = useHttp();
 
   useEffect(() => {
-    configureHeaders();
-    configureInterceptors();
+    const requestId = configureHeaders();
+    const responseId = configureInterceptors();
+    return () => {
+      axios.interceptors.request.eject(requestId);
+      axios.interceptors.response.eject(responseId);
+    };
   }, []);
 
   useEffect(() => {

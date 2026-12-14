@@ -605,14 +605,7 @@ export default function ProductPricesListing() {
       </div>
 
       <div className="w-full flex flex-col gap-4">
-        {loading ? (
-          <div className="flex flex-col items-center justify-center p-20 bg-card rounded-xl border border-border-main">
-            <Loader2 className="animate-spin text-primary" size={32} />
-            <p className="mt-3 text-sm text-muted-foreground font-semibold">
-              Loading products from Gharplans...
-            </p>
-          </div>
-        ) : groups.length > 0 ? (
+        {loading ? null : groups.length > 0 ? (
           <div className="bg-card rounded-xl border border-border-main overflow-hidden shadow-xs animate-slide-up">
             <div className="overflow-x-auto">
               <table className="min-w-full divide-y divide-border-main">

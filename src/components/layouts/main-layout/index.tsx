@@ -209,20 +209,20 @@ const MainLayout: React.FC<LayoutProps> = ({ children }) => {
             : isActive(item.path);
 
           return (
-            <li key={item.key} className="mx-3 mb-1.5 list-none">
+            <li key={item.key} className="mx-2.5 mb-1 list-none">
               {hasChildren ? (
                 <div>
                   <button
                     onClick={() => toggleDropdown(item.text)}
-                    className={`w-full group flex items-center justify-between px-4 py-3 rounded-lg transition-all duration-200 cursor-pointer ${
+                    className={`w-full group flex items-center justify-between px-3 py-2.5 rounded-xl transition-colors duration-200 cursor-pointer ${
                       activeParent
-                        ? "bg-tertiary/20 text-white shadow-sm"
-                        : "text-white/70 hover:bg-white/10 hover:text-white"
+                        ? "bg-white/10 text-white"
+                        : "text-white/70 hover:bg-white/[0.07] hover:text-white"
                     }`}
                   >
                     <div className="flex items-center gap-3">
                       <span
-                        className={`transition-transform duration-200 ${activeParent ? "scale-110" : "group-hover:scale-110"}`}
+                        className={`transition-colors duration-200 ${activeParent ? "text-tertiary" : "text-white/70 group-hover:text-white"}`}
                       >
                         {item.icon}
                       </span>
@@ -242,7 +242,7 @@ const MainLayout: React.FC<LayoutProps> = ({ children }) => {
                   </button>
 
                   {isOpen && isSidebarExpanded && (
-                    <ul className="mt-1 ml-6 space-y-1">
+                    <ul className="mt-1 ml-4 space-y-0.5 border-l border-white/10 pl-2">
                       {item.children!.map((child) => {
                         const nestedChildren = child.children || [];
                         const hasNested = nestedChildren.length > 0;
@@ -258,14 +258,16 @@ const MainLayout: React.FC<LayoutProps> = ({ children }) => {
                               <button
                                 type="button"
                                 onClick={() => toggleDropdown(nestedKey)}
-                                className={`w-full group/child flex items-center justify-between gap-2.5 px-3 py-2 text-sm rounded-lg transition-all duration-200 cursor-pointer ${
+                                className={`w-full group/child flex items-center justify-between gap-2.5 px-2.5 py-2 text-sm rounded-lg transition-colors duration-200 cursor-pointer ${
                                   nestedActive
-                                    ? "bg-tertiary/20 text-white font-medium"
-                                    : "text-white/60 hover:text-white hover:bg-white/5"
+                                    ? "bg-white/10 text-white font-medium"
+                                    : "text-white/60 hover:text-white hover:bg-white/[0.06]"
                                 }`}
                               >
                                 <span className="flex items-center gap-2.5 min-w-0">
-                                  <span className="shrink-0">
+                                  <span
+                                    className={`shrink-0 ${nestedActive ? "text-tertiary" : "text-white/55"}`}
+                                  >
                                     {child.icon
                                       ? CHILD_ICONS[child.icon]
                                       : null}
@@ -279,18 +281,20 @@ const MainLayout: React.FC<LayoutProps> = ({ children }) => {
                                 )}
                               </button>
                               {nestedOpen ? (
-                                <ul className="mt-1 ml-4 space-y-1">
+                                <ul className="mt-1 ml-3 space-y-0.5 border-l border-white/10 pl-2">
                                   {nestedChildren.map((nested) => (
                                     <li key={nested.path}>
                                       <Link
                                         to={nested.path}
-                                        className={`group/nested flex items-center gap-2.5 px-3 py-2 text-sm rounded-lg transition-all duration-200 cursor-pointer ${
+                                        className={`group/nested flex items-center gap-2.5 px-2.5 py-2 text-sm rounded-lg transition-colors duration-200 cursor-pointer ${
                                           isActive(nested.path)
-                                            ? "bg-tertiary text-white shadow-lg shadow-tertiary/30 font-medium"
-                                            : "text-white/60 hover:text-white hover:bg-white/5"
+                                            ? "bg-white/[0.12] text-white font-medium ring-1 ring-inset ring-white/10"
+                                            : "text-white/60 hover:text-white hover:bg-white/[0.06]"
                                         }`}
                                       >
-                                        <span className="shrink-0">
+                                        <span
+                                          className={`shrink-0 ${isActive(nested.path) ? "text-tertiary" : "text-white/55"}`}
+                                        >
                                           {nested.icon
                                             ? CHILD_ICONS[nested.icon]
                                             : null}
@@ -309,17 +313,17 @@ const MainLayout: React.FC<LayoutProps> = ({ children }) => {
                           <li key={child.path}>
                             <Link
                               to={child.path}
-                              className={`group/child flex items-center gap-2.5 px-3 py-2 text-sm rounded-lg transition-all duration-200 cursor-pointer ${
+                              className={`group/child flex items-center gap-2.5 px-2.5 py-2 text-sm rounded-lg transition-colors duration-200 cursor-pointer ${
                                 isActive(child.path)
-                                  ? "bg-tertiary text-white shadow-lg shadow-tertiary/30 font-medium"
-                                  : "text-white/60 hover:text-white hover:bg-white/5"
+                                  ? "bg-white/[0.12] text-white font-medium ring-1 ring-inset ring-white/10"
+                                  : "text-white/60 hover:text-white hover:bg-white/[0.06]"
                               }`}
                             >
                               <span
-                                className={`shrink-0 transition-transform duration-200 ${
+                                className={`shrink-0 transition-colors duration-200 ${
                                   isActive(child.path)
-                                    ? "scale-110"
-                                    : "group-hover/child:scale-110"
+                                    ? "text-tertiary"
+                                    : "text-white/55 group-hover/child:text-white"
                                 }`}
                               >
                                 {child.icon ? CHILD_ICONS[child.icon] : null}
@@ -335,15 +339,15 @@ const MainLayout: React.FC<LayoutProps> = ({ children }) => {
               ) : (
                 <Link
                   to={item.path}
-                  className={`group flex items-center gap-3 px-4 py-3 rounded-lg transition-all duration-200 cursor-pointer ${
+                  className={`group flex items-center gap-3 px-3 py-2.5 rounded-xl transition-colors duration-200 cursor-pointer ${
                     isActive(item.path)
-                      ? "bg-tertiary text-white shadow-lg shadow-tertiary/30"
-                      : "text-white/70 hover:bg-white/10 hover:text-white"
+                      ? "bg-white/[0.12] text-white ring-1 ring-inset ring-white/10"
+                      : "text-white/70 hover:bg-white/[0.07] hover:text-white"
                   }`}
                 >
                   <span
-                    className={`transition-transform duration-200 ${
-                      isActive(item.path) ? "scale-110" : "group-hover:scale-110"
+                    className={`transition-colors duration-200 ${
+                      isActive(item.path) ? "text-tertiary" : "text-white/70 group-hover:text-white"
                     }`}
                   >
                     {item.icon}
@@ -364,7 +368,7 @@ const MainLayout: React.FC<LayoutProps> = ({ children }) => {
 
       <div className="flex-1 flex flex-col overflow-hidden">
         <Navbar />
-        <main className="flex-1 overflow-y-auto bg-background p-4 sm:p-6 transition-colors duration-200">
+        <main className="app-scroll flex-1 overflow-y-auto bg-background p-4 sm:p-6 transition-colors duration-200">
           <div className="">{children}</div>
         </main>
         <Footer />

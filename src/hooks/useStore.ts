@@ -1,6 +1,7 @@
 import { useNavigate } from "react-router-dom";
 import { siteRoutes } from "@/utils/helpers/enums/routes.enum";
 import { useAppDispatch, useAppSelector } from "../store/hooks";
+import { resetGlobalLoader } from "../utils/helpers/common/global-loader";
 import {
   setLoading as setLoadingAction,
   saveToken as saveTokenAction,
@@ -35,6 +36,7 @@ const useStore = () => {
   };
 
   const logout = () => {
+    resetGlobalLoader();
     localStorage.removeItem("token");
     dispatch(logoutAction());
     navigate(siteRoutes.login);

@@ -2,6 +2,11 @@ import axios from "../utils/helpers/common/axios.config";
 import useStore from "./useStore";
 import { errorToaster } from "../utils/helpers/common/alert-service";
 import { errorMessages } from "../utils/helpers/enums/messages.enum";
+import {
+  beginGlobalLoader,
+  endGlobalLoader,
+  hasPendingGlobalLoader,
+} from "../utils/helpers/common/global-loader";
 
 const useHttp = () => {
   const { logout, setLoading } = useStore();
@@ -49,13 +54,13 @@ const useHttp = () => {
   };
 
   function configureHeaders() {
-    axios.interceptors.request.use(
+    return axios.interceptors.request.use(
       (config: any) => {
         const url = config.url || "";
         const shouldPreventLoader = isPreventLoaderAPI(url);
 
         if (!shouldPreventLoader) {
-          setLoading(true);
+          beginGlobalLoader(setLoading);
           config._shouldShowLoader = true;
         } else {
           config._shouldShowLoader = false;
@@ -69,15 +74,16 @@ const useHttp = () => {
   }
 
   const configureInterceptors = () => {
-    axios.interceptors.response.use(
+    return axios.interceptors.response.use(
       (response: any) => {
-        // Only hide loader if it was explicitly shown for this request
-        // If _shouldShowLoader is undefined, it means the request interceptor didn't run,
-        // so we should hide the loader to be safe (backward compatibility)
+        // Only hide loader if it was explicitly shown for this request.
+        // The counter stays above zero until every tracked call finishes.
         if (response?.config?._shouldShowLoader === true) {
-          setLoading(false);
-        } else if (response?.config?._shouldShowLoader === undefined) {
-          // Fallback: if flag is not set, hide loader (for backward compatibility)
+          endGlobalLoader(setLoading);
+        } else if (
+          response?.config?._shouldShowLoader === undefined &&
+          !hasPendingGlobalLoader()
+        ) {
           setLoading(false);
         }
         if (response?.data?.status === false || response?.data?.status == 0)
@@ -88,9 +94,11 @@ const useHttp = () => {
         // Only hide loader if it was explicitly shown for this request
         // If _shouldShowLoader is undefined, hide loader to be safe
         if (error?.config?._shouldShowLoader === true) {
-          setLoading(false);
-        } else if (error?.config?._shouldShowLoader === undefined) {
-          // Fallback: if flag is not set, hide loader (for backward compatibility)
+          endGlobalLoader(setLoading);
+        } else if (
+          error?.config?._shouldShowLoader === undefined &&
+          !hasPendingGlobalLoader()
+        ) {
           setLoading(false);
         }
         if (error?.response?.status === 401) {
