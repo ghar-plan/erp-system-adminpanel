@@ -1,6 +1,7 @@
 import {
   getRequest,
   postRequest,
+  patchRequest,
   deleteRequest,
 } from "../../utils/helpers/common/http-methods";
 import axios from "../../utils/helpers/common/axios.config";
@@ -8,6 +9,7 @@ import { store } from "@/store";
 
 export const Documents_APIS = {
   create: (body: any) => postRequest("/v1/documents", body),
+  update: (id: string, body: any) => patchRequest(`/v1/documents/${id}`, body),
   getAll: (params: any = {}) => getRequest("/v1/documents", params),
   getById: (id: string) => getRequest(`/v1/documents/${id}`),
   delete: (id: string) => deleteRequest(`/v1/documents/${id}`),

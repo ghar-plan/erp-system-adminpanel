@@ -246,7 +246,26 @@ export default function CashOutForm({
               {errors.entryDate.message}
             </p>
           )}
-        </div>
+        </div> 
+        <div>
+            <label className="mb-2 block ui-form-label">PROJECT</label>
+            <select
+              className="common-input cursor-pointer"
+              {...register("projectId", { required: "Project is required" })}
+            >
+              <option value="">Select a Project</option>
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.siteName}
+                </option>
+              ))}
+            </select>
+            {errors.projectId && (
+              <p className="mt-1 text-xs text-danger-text font-semibold">
+                {errors.projectId.message}
+              </p>
+            )}
+          </div>
 
         <div className="grid gap-5 grid-cols-1 md:grid-cols-2">
           <div className="md:col-span-2 space-y-3">
@@ -418,25 +437,7 @@ export default function CashOutForm({
         </div>
 
         <div className="grid gap-5 grid-cols-1">
-          <div>
-            <label className="mb-2 block ui-form-label">PROJECT</label>
-            <select
-              className="common-input cursor-pointer"
-              {...register("projectId", { required: "Project is required" })}
-            >
-              <option value="">Select a Project</option>
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.siteName}
-                </option>
-              ))}
-            </select>
-            {errors.projectId && (
-              <p className="mt-1 text-xs text-danger-text font-semibold">
-                {errors.projectId.message}
-              </p>
-            )}
-          </div>
+          
 
           <div>
             <label className="mb-2 block ui-form-label">

@@ -97,6 +97,7 @@ import BillCreate from "@/containers/main/documents/bill-create";
 import QuotationsList from "@/containers/main/documents/quotations-list";
 import BillsList from "@/containers/main/documents/bills-list";
 import DocumentView from "@/containers/main/documents/view";
+import DocumentEdit from "@/containers/main/documents/edit/edit";
 
 function guard(
   element: ReactElement,
@@ -616,6 +617,15 @@ const DashboardRoutes = () => {
               PERMISSIONS.BILLS_READ,
               PERMISSIONS.BILLS_CREATE,
             ],
+            "any",
+          )}
+        />
+        <Route
+          path={siteRoutes.documentsEdit}
+          element={guard(
+            <DocumentEdit />,
+            undefined,
+            [PERMISSIONS.QUOTATIONS_UPDATE, PERMISSIONS.BILLS_UPDATE],
             "any",
           )}
         />

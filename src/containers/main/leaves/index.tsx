@@ -42,7 +42,7 @@ type LeaveForm = {
 };
 
 export default function LeavesPage() {
-  const { hasPermission } = usePermissions();
+  const { hasPermission, isSuperAdmin } = usePermissions();
   const canManage = hasPermission(PERMISSIONS.LEAVE_READ_ALL);
   const canApprove = hasPermission(PERMISSIONS.LEAVE_APPROVE);
   const canReject = hasPermission(PERMISSIONS.LEAVE_REJECT);
@@ -98,7 +98,7 @@ export default function LeavesPage() {
   };
 
   useEffect(() => {
-    refreshMine(1, myLimit);
+    if (!isSuperAdmin) refreshMine(1, myLimit);
     if (canManage || canApprove || canReject) {
       getAllEmployees(setEmployees);
       fetchAll(1, allLimit, "", "", "", "");
@@ -149,10 +149,13 @@ export default function LeavesPage() {
       <div>
         <h1 className="text-2xl sm:text-3xl text-foreground font-bold">Leave</h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Apply for leave and track request status. Authorized users can approve or reject requests.
+          {isSuperAdmin
+            ? "Review leave requests and approve or reject them."
+            : "Apply for leave and track request status. Authorized users can approve or reject requests."}
         </p>
       </div>
 
+      {!isSuperAdmin ? (
       <Can permission={PERMISSIONS.LEAVE_CREATE}>
         <form onSubmit={handleSubmit(onApply)} className="bg-card rounded-xl border border-border-main p-6 space-y-4">
           <h2 className="text-lg font-semibold text-foreground">Apply for leave</h2>
@@ -187,7 +190,9 @@ export default function LeavesPage() {
           </button>
         </form>
       </Can>
+      ) : null}
 
+      {!isSuperAdmin ? (
       <CanAny permissions={[PERMISSIONS.LEAVE_READ, PERMISSIONS.LEAVE_CREATE]}>
         <div className="space-y-3">
           <h2 className="text-lg font-semibold text-foreground">My leave requests</h2>
@@ -220,6 +225,7 @@ export default function LeavesPage() {
           )}
         </div>
       </CanAny>
+      ) : null}
 
       {canManage || canApprove || canReject ? (
         <div className="space-y-3">

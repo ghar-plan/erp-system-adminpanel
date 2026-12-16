@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import {
   Download,
+  Pencil,
   Package,
   Calendar,
   User,
@@ -19,11 +20,13 @@ import {
 import { formatMoney } from "@/utils/helpers/money";
 import { CanIf } from "@/components/auth/Can";
 import { PERMISSIONS } from "@/utils/helpers/permissions/permission-constants";
+import { usePermissions } from "@/hooks/usePermissions";
 import { siteRoutes } from "@/utils/helpers/enums/routes.enum";
 
 export default function DocumentView() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { hasPermission } = usePermissions();
   const { getDocumentById, downloadPdf } = useDocuments();
   const [doc, setDoc] = useState<ErpDocument | null>(null);
 
@@ -65,6 +68,18 @@ export default function DocumentView() {
             {documentTypeLabel(doc.type)} Overview
           </h1>
         </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {(doc.type === "bill"
+            ? hasPermission(PERMISSIONS.BILLS_UPDATE)
+            : hasPermission(PERMISSIONS.QUOTATIONS_UPDATE)) ? (
+            <Link
+              to={`/documents/edit/${doc.id}`}
+              className="flex items-center gap-2 px-5 py-2.5 rounded-lg border border-border-main bg-card hover:bg-panel-bg font-bold text-foreground transition-all duration-200 cursor-pointer whitespace-nowrap text-sm"
+            >
+              <Pencil size={16} />
+              Edit
+            </Link>
+          ) : null}
         <CanIf
           permissions={[
             PERMISSIONS.QUOTATIONS_READ,
@@ -85,6 +100,7 @@ export default function DocumentView() {
             Download PDF
           </button>
         </CanIf>
+        </div>
       </div>
 
       <hr className="border-border-main" />

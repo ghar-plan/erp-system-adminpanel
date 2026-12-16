@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   PlusSquare,
@@ -19,6 +19,7 @@ import { PERMISSIONS } from "@/utils/helpers/permissions/permission-constants";
 import { siteRoutes } from "@/utils/helpers/enums/routes.enum";
 import {
   DocumentType,
+  ErpDocument,
   computeDocumentLineTotal,
   computeDocumentTotal,
   generateDocumentNo,
@@ -66,29 +67,50 @@ const emptyLine = (): LineInput => ({
 });
 
 type Props = {
-  type: DocumentType;
+  type?: DocumentType;
+  documentId?: string;
 };
 
-export default function DocumentCreate({ type }: Props) {
+const toDateInput = (value?: string | Date | null) => {
+  if (!value) return today();
+  const text = String(value);
+  if (/^\d{4}-\d{2}-\d{2}/.test(text)) return text.slice(0, 10);
+  const parsed = new Date(text);
+  if (Number.isNaN(parsed.getTime())) return today();
+  return parsed.toISOString().slice(0, 10);
+};
+
+export default function DocumentCreate({ type, documentId }: Props) {
   const navigate = useNavigate();
+  const isEditing = Boolean(documentId);
   const { isLoading } = useStore();
   const { hasPermission } = usePermissions();
-  const { createDocument, downloadPdf } = useDocuments();
+  const { createDocument, updateDocument, downloadPdf, getDocumentById } =
+    useDocuments();
   const [submitting, setSubmitting] = useState(false);
+  const [ready, setReady] = useState(!isEditing);
+  const [loadError, setLoadError] = useState("");
   const canQuotation = hasPermission(PERMISSIONS.QUOTATIONS_CREATE);
   const canBill = hasPermission(PERMISSIONS.BILLS_CREATE);
   const initialType =
     type === DocumentType.BILL
-      ? canBill
-        ? DocumentType.BILL
-        : DocumentType.QUOTATION
+      ? DocumentType.BILL
       : canQuotation
         ? DocumentType.QUOTATION
         : DocumentType.BILL;
   const [documentType, setDocumentType] = useState<DocumentType>(initialType);
 
   const isBill = documentType === DocumentType.BILL;
-  const title = isBill ? "Generate Bill" : "Generate Quotation";
+  const canEditThis = isBill
+    ? hasPermission(PERMISSIONS.BILLS_UPDATE)
+    : hasPermission(PERMISSIONS.QUOTATIONS_UPDATE);
+  const title = isEditing
+    ? isBill
+      ? "Edit Bill"
+      : "Edit Quotation"
+    : isBill
+      ? "Generate Bill"
+      : "Generate Quotation";
   const listRoute = siteRoutes.documentsQuotationsList;
 
   const {
@@ -96,6 +118,7 @@ export default function DocumentCreate({ type }: Props) {
     handleSubmit,
     control,
     setValue,
+    reset,
     watch,
     formState: { errors },
   } = useForm<DocumentFormInputs>({
@@ -126,6 +149,49 @@ export default function DocumentCreate({ type }: Props) {
   );
   const grandTotal =
     Math.round((subtotal + deliveryChargesNum) * 100) / 100;
+
+  useEffect(() => {
+    if (!documentId) return;
+    let active = true;
+    (async () => {
+      let found = false;
+      await getDocumentById(documentId, (doc: ErpDocument) => {
+        if (!active) return;
+        found = true;
+        setDocumentType(doc.type);
+        const lines =
+          doc.items && doc.items.length
+            ? doc.items.map((item) => ({
+                productId: String(item.productId || ""),
+                productName: item.productName || "",
+                variantId: normalizeVariantId(item.variantId),
+                variantName: item.variantName || "",
+                variantRequired: false,
+                quantity: item.quantity,
+                rate: item.rate,
+              }))
+            : [emptyLine()];
+        reset({
+          documentNo: doc.documentNo || "",
+          date: toDateInput(doc.date),
+          customerName: doc.customerName || "",
+          customerPhone: doc.customerPhone || "",
+          customerAddress: doc.customerAddress || "",
+          validityDays: doc.validityDays ?? "",
+          deliveryCharges: doc.deliveryCharges ?? "",
+          remarks: doc.remarks || "",
+          items: lines,
+        });
+      });
+      if (!active) return;
+      if (!found) setLoadError("This document could not be loaded.");
+      setReady(true);
+    })();
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [documentId]);
 
   const selectDocumentType = (next: DocumentType) => {
     setDocumentType(next);
@@ -197,23 +263,25 @@ export default function DocumentCreate({ type }: Props) {
       const customerName = data.customerName.trim();
       const customerPhone = data.customerPhone.trim();
       const customerAddress = data.customerAddress.trim();
-      const created = await createDocument({
+      const payload = {
         type: documentType,
         documentNo: data.documentNo.trim(),
         date: data.date,
         ...(customerName ? { customerName } : {}),
         ...(customerPhone ? { customerPhone } : {}),
         ...(customerAddress ? { customerAddress } : {}),
-        // ...(isBill ? { validityDays: Number(data.validityDays) } : {}),
         items: cleanedItems,
         deliveryCharges,
         ...(data.remarks?.trim() ? { remarks: data.remarks.trim() } : {}),
-      });
+      };
+      const saved = isEditing
+        ? await updateDocument(documentId as string, payload)
+        : await createDocument(payload);
 
-      if (created?.id) {
+      if (saved?.id) {
         await downloadPdf(
-          created.id,
-          `${documentType}-${created.documentNo || created.id}.pdf`,
+          saved.id,
+          `${documentType}-${saved.documentNo || saved.id}.pdf`,
         );
         navigate(listRoute);
       }
@@ -221,6 +289,22 @@ export default function DocumentCreate({ type }: Props) {
       setSubmitting(false);
     }
   };
+
+  if (isEditing && !ready) {
+    return (
+      <div className="py-16 text-center text-sm text-muted-foreground">
+        Loading document...
+      </div>
+    );
+  }
+
+  if (isEditing && (loadError || !canEditThis)) {
+    return (
+      <div className="py-16 text-center text-sm text-muted-foreground">
+        {loadError || "You do not have permission to edit this document."}
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -264,6 +348,11 @@ export default function DocumentCreate({ type }: Props) {
 
         <div className="space-y-3">
           <label className="block ui-form-label">Document</label>
+          {isEditing ? (
+            <p className="text-sm font-semibold text-foreground">
+              {isBill ? "Bill" : "Quotation"} {watch("documentNo")}
+            </p>
+          ) : (
           <div className="flex flex-wrap gap-3">
             {canQuotation ? (
               <label
@@ -302,6 +391,7 @@ export default function DocumentCreate({ type }: Props) {
               </label>
             ) : null}
           </div>
+          )}
         </div>
 
         {/* Bill Validity (days) temporarily disabled
@@ -632,12 +722,18 @@ export default function DocumentCreate({ type }: Props) {
             {isLoading || submitting ? (
               <>
                 <Loader2 className="animate-spin" size={16} />
-                Generating PDF...
+                {isEditing ? "Saving..." : "Generating PDF..."}
               </>
             ) : (
               <>
                 <PlusSquare size={18} />
-                {isBill ? "Generate Bill PDF" : "Generate Quotation PDF"}
+                {isEditing
+                  ? isBill
+                    ? "Save Bill"
+                    : "Save Quotation"
+                  : isBill
+                    ? "Generate Bill PDF"
+                    : "Generate Quotation PDF"}
               </>
             )}
           </button>

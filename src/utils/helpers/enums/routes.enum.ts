@@ -106,6 +106,7 @@ export enum siteRoutes {
   documentsBills = "/documents/bills",
   documentsBillsList = "/documents/bills/list",
   documentsView = "/documents/view/:id",
+  documentsEdit = "/documents/edit/:id",
 
   // Shop / Commerce prospects (reuses construction prospects API)
   shopProspects = "/shop/prospects",

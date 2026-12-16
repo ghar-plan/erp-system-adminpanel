@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Plus, Search, Eye, Trash2, Download, FileText, Receipt } from "lucide-react";
+import { Plus, Search, Eye, Trash2, Download, FileText, Receipt, Pencil } from "lucide-react";
 import useDocuments from "../useHooks";
 import {
   DocumentType,
@@ -26,6 +26,8 @@ export default function DocumentsListing({ type }: Props) {
     useDocuments();
   const canQuotation = hasPermission(PERMISSIONS.QUOTATIONS_CREATE);
   const canBill = hasPermission(PERMISSIONS.BILLS_CREATE);
+  const canUpdateQuotation = hasPermission(PERMISSIONS.QUOTATIONS_UPDATE);
+  const canUpdateBill = hasPermission(PERMISSIONS.BILLS_UPDATE);
   const canView =
     hasPermission(PERMISSIONS.QUOTATIONS_READ) ||
     hasPermission(PERMISSIONS.BILLS_READ) ||
@@ -34,7 +36,8 @@ export default function DocumentsListing({ type }: Props) {
   const canDelete =
     hasPermission(PERMISSIONS.QUOTATIONS_DELETE) ||
     hasPermission(PERMISSIONS.BILLS_DELETE);
-  const showActions = canView || canDelete || canQuotation || canBill;
+  const showActions =
+    canView || canDelete || canQuotation || canBill || canUpdateQuotation || canUpdateBill;
 
   const isBill = type === DocumentType.BILL;
   const showsBoth = !type;
@@ -329,10 +332,21 @@ export default function DocumentsListing({ type }: Props) {
                                 <Eye size={16} />
                               </Link>
                             ) : null}
+                            {(row.type === DocumentType.BILL
+                              ? canUpdateBill
+                              : canUpdateQuotation) ? (
+                              <Link
+                                to={`/documents/edit/${row.id}`}
+                                className="btn-action-edit"
+                                title="Edit"
+                              >
+                                <Pencil size={16} />
+                              </Link>
+                            ) : null}
                             {canView ? (
                               <button
                                 type="button"
-                                className="btn-action-edit"
+                                className="btn-action-download"
                                 title="Download PDF"
                                 onClick={() =>
                                   downloadPdf(

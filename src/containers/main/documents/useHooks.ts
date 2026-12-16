@@ -51,6 +51,16 @@ const useDocuments = () => {
     return null;
   };
 
+  const updateDocument = async (id: string, body: any) => {
+    const response = await Documents_APIS.update(id, body);
+    const { status = false, message = "", data } = response || {};
+    if (status) {
+      successToaster(message || "Document updated successfully");
+      return data;
+    }
+    return null;
+  };
+
   const deleteDocument = async (
     id: string,
     label: string,
@@ -99,6 +109,7 @@ const useDocuments = () => {
     getDocumentCount,
     getDocumentById,
     createDocument,
+    updateDocument,
     deleteDocument,
     downloadPdf,
     getProducts,
