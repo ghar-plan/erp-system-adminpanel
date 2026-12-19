@@ -1,6 +1,8 @@
 import { Link } from "react-router-dom";
 import { ArrowDownCircle, ArrowUpCircle, Eye } from "lucide-react";
 import Button from "@/components/ui/Button";
+import { usePermissions } from "@/hooks/usePermissions";
+import { PERMISSIONS } from "@/utils/helpers/permissions/permission-constants";
 
 interface CommerceTx {
   id: string;
@@ -17,6 +19,7 @@ interface CommerceTx {
   receiptTotal?: number | null;
   receiptDueAmount?: number | null;
   receiptAdvanceAmount?: number | null;
+  canEdit?: boolean;
 }
 
 interface FilterOptions {
@@ -34,8 +37,6 @@ interface TransactionsTableProps {
   setFilterSearch: (v: string) => void;
   filterParty: string;
   setFilterParty: (v: string) => void;
-  filterEnteredBy: string;
-  setFilterEnteredBy: (v: string) => void;
   filterStartDate: string;
   setFilterStartDate: (v: string) => void;
   filterEndDate: string;
@@ -44,6 +45,7 @@ interface TransactionsTableProps {
   setFilterAdvanceOnly: (v: string) => void;
   onApplyFilters: () => void;
   onResetFilters: () => void;
+  onEdit?: (tx: CommerceTx) => void;
 }
 
 const formatDate = (dateString: string | Date | null) => {
@@ -69,8 +71,6 @@ export default function TransactionsTable({
   setFilterSearch,
   filterParty,
   setFilterParty,
-  filterEnteredBy,
-  setFilterEnteredBy,
   filterStartDate,
   setFilterStartDate,
   filterEndDate,
@@ -79,7 +79,20 @@ export default function TransactionsTable({
   setFilterAdvanceOnly,
   onApplyFilters,
   onResetFilters,
+  onEdit,
 }: TransactionsTableProps) {
+  const { hasAnyPermission } = usePermissions();
+  const canEditCashIn = hasAnyPermission([
+    PERMISSIONS.COMMERCE_CASH_FLOW_IN,
+    PERMISSIONS.SALES_CREATE,
+    PERMISSIONS.SALES_UPDATE,
+  ]);
+  const canEditCashOut = hasAnyPermission([
+    PERMISSIONS.COMMERCE_CASH_FLOW_OUT,
+    PERMISSIONS.PURCHASES_CREATE,
+    PERMISSIONS.PURCHASES_UPDATE,
+  ]);
+
   return (
     <div className="bg-card border border-border-main rounded-xl shadow-xs overflow-hidden">
       <div className="p-4 border-b border-border-main flex flex-col gap-3">
@@ -92,7 +105,7 @@ export default function TransactionsTable({
             <label className="text-xs font-medium text-foreground">Search</label>
             <input
               type="search"
-              placeholder="Search customer, vendor, entered by…"
+              placeholder="Search customer or vendor…"
               className="common-input h-10 text-sm"
               value={filterSearch}
               onChange={(e) => setFilterSearch(e.target.value)}
@@ -128,24 +141,6 @@ export default function TransactionsTable({
               {filterOptions.parties.map((party) => (
                 <option key={party} value={party}>
                   {party}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="flex flex-col gap-1 min-w-[140px]">
-            <label className="text-xs font-medium text-foreground">
-              Entered By
-            </label>
-            <select
-              className="common-input h-10 text-sm cursor-pointer"
-              value={filterEnteredBy}
-              onChange={(e) => setFilterEnteredBy(e.target.value)}
-            >
-              <option value="">All Users</option>
-              {filterOptions.enteredBy.map((name) => (
-                <option key={name} value={name}>
-                  {name}
                 </option>
               ))}
             </select>
@@ -233,7 +228,6 @@ export default function TransactionsTable({
               <th className="px-4 py-3 font-semibold">Customer</th>
               <th className="px-4 py-3 font-semibold">Source</th>
               <th className="px-4 py-3 font-semibold text-right">Amount</th>
-              <th className="px-4 py-3 font-semibold">Entered By</th>
               <th className="px-4 py-3 font-semibold text-right">Actions</th>
             </tr>
           </thead>
@@ -241,7 +235,7 @@ export default function TransactionsTable({
             {transactions.length === 0 ? (
               <tr>
                 <td
-                  colSpan={7}
+                  colSpan={6}
                   className="px-4 py-10 text-center text-muted-foreground"
                 >
                   No commerce cashflow entries found
@@ -315,17 +309,29 @@ export default function TransactionsTable({
                       </div>
                     ) : null}
                   </td>
-                  <td className="px-4 py-3 text-muted-foreground">
-                    {tx.enteredBy || "—"}
-                  </td>
                   <td className="px-4 py-3 text-right">
-                    <Link
-                      to={`/commerce/cashflow/view/${tx.type === "CASH IN" ? "in" : "out"}/${tx.id}`}
-                      className="inline-flex items-center justify-center w-8 h-8 rounded-lg btn-action-view"
-                      title="View Details"
-                    >
-                      <Eye size={16} />
-                    </Link>
+                    <div className="inline-flex items-center justify-end gap-1.5">
+                      <Link
+                        to={`/commerce/cashflow/view/${tx.type === "CASH IN" ? "in" : "out"}/${tx.id}`}
+                        className="inline-flex items-center justify-center w-8 h-8 rounded-lg btn-action-view"
+                        title="View Details"
+                      >
+                        <Eye size={16} />
+                      </Link>
+                      {onEdit &&
+                      tx.canEdit !== false &&
+                      ((tx.type === "CASH IN" && canEditCashIn) ||
+                        (tx.type === "CASH OUT" && canEditCashOut)) ? (
+                        <button
+                          type="button"
+                          onClick={() => onEdit(tx)}
+                          className="inline-flex items-center justify-center w-8 h-8 rounded-lg btn-action-edit"
+                          title="Edit"
+                        >
+                          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>
+                        </button>
+                      ) : null}
+                    </div>
                   </td>
                 </tr>
               ))

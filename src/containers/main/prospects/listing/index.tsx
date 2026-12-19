@@ -24,6 +24,12 @@ import {
   type ProspectTypeValue,
 } from "@/utils/helpers/models/prospects/prospect-module";
 import { prospectPermissionsForModule } from "@/utils/helpers/models/prospects/prospect-permissions";
+import {
+  CONSTRUCTION_PROSPECTS_FILTERS_KEY,
+  SHOP_PROSPECTS_FILTERS_KEY,
+  loadListFilters,
+  saveListFilters,
+} from "@/utils/helpers/common/list-filters-storage";
 
 type ProspectTypeFilter = ProspectTypeValue | "";
 
@@ -59,21 +65,62 @@ export default function ProspectsListing() {
   const showActions = canView || canUpdate || canDelete;
   const [prospects, setProspects] = useState<Prospect[]>([]);
 
+  const prospectsFiltersKey =
+    module === "shop"
+      ? SHOP_PROSPECTS_FILTERS_KEY
+      : CONSTRUCTION_PROSPECTS_FILTERS_KEY;
+  const savedFilters = loadListFilters(prospectsFiltersKey, {
+    search: "",
+    status: "",
+    prospectType: moduleDefaultType as ProspectTypeFilter,
+    page: 1,
+    limit: 10,
+  });
+
   // Applied (active) filter state — triggers API call
-  const [activeSearch, setActiveSearch] = useState("");
-  const [activeStatus, setActiveStatus] = useState("");
+  const [activeSearch, setActiveSearch] = useState(
+    String(savedFilters.search || ""),
+  );
+  const [activeStatus, setActiveStatus] = useState(
+    String(savedFilters.status || ""),
+  );
   const [activeProspectType, setActiveProspectType] =
-    useState<ProspectTypeFilter>(moduleDefaultType);
+    useState<ProspectTypeFilter>(
+      (savedFilters.prospectType as ProspectTypeFilter) || moduleDefaultType,
+    );
 
   // Draft states inside the filters card
-  const [draftSearch, setDraftSearch] = useState("");
-  const [draftStatus, setDraftStatus] = useState("");
+  const [draftSearch, setDraftSearch] = useState(
+    String(savedFilters.search || ""),
+  );
+  const [draftStatus, setDraftStatus] = useState(
+    String(savedFilters.status || ""),
+  );
   const [draftProspectType, setDraftProspectType] =
-    useState<ProspectTypeFilter>(moduleDefaultType);
+    useState<ProspectTypeFilter>(
+      (savedFilters.prospectType as ProspectTypeFilter) || moduleDefaultType,
+    );
 
   // Pagination states
-  const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(10);
+  const [page, setPage] = useState(Number(savedFilters.page) || 1);
+  const [limit, setLimit] = useState(Number(savedFilters.limit) || 10);
+
+  useEffect(() => {
+    saveListFilters(prospectsFiltersKey, {
+      search: activeSearch,
+      status: activeStatus,
+      prospectType: activeProspectType,
+      page,
+      limit,
+    });
+  }, [
+    prospectsFiltersKey,
+    activeSearch,
+    activeStatus,
+    activeProspectType,
+    page,
+    limit,
+  ]);
 
   const fetchProspectsList = (
     search = activeSearch,
@@ -87,12 +134,30 @@ export default function ProspectsListing() {
     getProspects(setProspects, params);
   };
 
-  // Initial load — filter by Construction / Shop based on section
+  // Initial load — restore saved filters for Construction / Shop
   useEffect(() => {
-    setActiveProspectType(moduleDefaultType);
-    setDraftProspectType(moduleDefaultType);
-    setPage(1);
-    fetchProspectsList("", "", moduleDefaultType);
+    const saved = loadListFilters(prospectsFiltersKey, {
+      search: "",
+      status: "",
+      prospectType: moduleDefaultType as ProspectTypeFilter,
+      page: 1,
+      limit: 10,
+    });
+    const nextType =
+      (saved.prospectType as ProspectTypeFilter) || moduleDefaultType;
+    setActiveSearch(String(saved.search || ""));
+    setActiveStatus(String(saved.status || ""));
+    setActiveProspectType(nextType);
+    setDraftSearch(String(saved.search || ""));
+    setDraftStatus(String(saved.status || ""));
+    setDraftProspectType(nextType);
+    setPage(Number(saved.page) || 1);
+    setLimit(Number(saved.limit) || 10);
+    fetchProspectsList(
+      String(saved.search || ""),
+      String(saved.status || ""),
+      nextType,
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [moduleDefaultType]);
 

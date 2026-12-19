@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import ActivityHistory from "@/components/activity/ActivityHistory";
 import { Building2, Mail, Phone } from "lucide-react";
 import { IoArrowBackOutline } from "react-icons/io5";
 import DataNotFound from "@/components/particles/table/data-not-found";
@@ -142,6 +143,7 @@ export default function ClientsView() {
           <DataNotFound show={true} />
         )}
       </div>
+      <ActivityHistory entityId={id} />
     </div>
   );
 }

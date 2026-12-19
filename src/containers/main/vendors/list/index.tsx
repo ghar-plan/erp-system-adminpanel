@@ -9,6 +9,11 @@ import Button from "@/components/ui/Button";
 import { Can } from "@/components/auth/Can";
 import { usePermissions } from "@/hooks/usePermissions";
 import { PERMISSIONS } from "@/utils/helpers/permissions/permission-constants";
+import {
+  CONSTRUCTION_VENDORS_FILTERS_KEY,
+  loadListFilters,
+  saveListFilters,
+} from "@/utils/helpers/common/list-filters-storage";
 
 interface VendorFilters {
   search: string;
@@ -47,8 +52,27 @@ export default function VendorListing() {
     cities: [] as string[],
   });
 
-  const [searchVal, setSearchVal] = useState("");
-  const [filters, setFilters] = useState<VendorFilters>(emptyFilters);
+  const savedFilters = loadListFilters(CONSTRUCTION_VENDORS_FILTERS_KEY, {
+    ...emptyFilters,
+    searchVal: "",
+  });
+  const [searchVal, setSearchVal] = useState(
+    String(savedFilters.searchVal || savedFilters.search || ""),
+  );
+  const [filters, setFilters] = useState<VendorFilters>({
+    search: String(savedFilters.search || ""),
+    vendorType: String(savedFilters.vendorType || ""),
+    city: String(savedFilters.city || ""),
+    page: Number(savedFilters.page) || 1,
+    limit: Number(savedFilters.limit) || 10,
+  });
+
+  useEffect(() => {
+    saveListFilters(CONSTRUCTION_VENDORS_FILTERS_KEY, {
+      ...filters,
+      searchVal,
+    });
+  }, [filters, searchVal]);
 
   // Create / Edit Material Modal
   const [isMaterialModalOpen, setIsMaterialModalOpen] = useState(false);
@@ -73,7 +97,7 @@ export default function VendorListing() {
 
   useEffect(() => {
     getVendorFilterOptions(setFilterOptions);
-    fetchVendors({ ...emptyFilters, page: 1 });
+    fetchVendors(filters);
   }, []);
 
   const handleChangeFilter = (

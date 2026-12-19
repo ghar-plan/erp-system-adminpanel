@@ -8,6 +8,11 @@ import { Can } from "@/components/auth/Can";
 import { usePermissions } from "@/hooks/usePermissions";
 import { PERMISSIONS } from "@/utils/helpers/permissions/permission-constants";
 import useClients from "../useHooks";
+import {
+  CLIENTS_FILTERS_KEY,
+  loadListFilters,
+  saveListFilters,
+} from "@/utils/helpers/common/list-filters-storage";
 
 export default function ClientsListing() {
   const { hasPermission } = usePermissions();
@@ -17,9 +22,34 @@ export default function ClientsListing() {
   const showActions = canView || canDelete;
   const [list, setList] = useState<any[]>([]);
   const [totalElements, setTotalElements] = useState(0);
-  const [searchVal, setSearchVal] = useState("");
-  const [statusVal, setStatusVal] = useState("");
-  const [filters, setFilters] = useState({ search: "", status: "", page: 1, limit: 10 });
+  const savedFilters = loadListFilters(CLIENTS_FILTERS_KEY, {
+    search: "",
+    searchVal: "",
+    status: "",
+    statusVal: "",
+    page: 1,
+    limit: 10,
+  });
+  const [searchVal, setSearchVal] = useState(
+    String(savedFilters.searchVal || savedFilters.search || ""),
+  );
+  const [statusVal, setStatusVal] = useState(
+    String(savedFilters.statusVal || savedFilters.status || ""),
+  );
+  const [filters, setFilters] = useState({
+    search: String(savedFilters.search || ""),
+    status: String(savedFilters.status || ""),
+    page: Number(savedFilters.page) || 1,
+    limit: Number(savedFilters.limit) || 10,
+  });
+
+  useEffect(() => {
+    saveListFilters(CLIENTS_FILTERS_KEY, {
+      ...filters,
+      searchVal,
+      statusVal,
+    });
+  }, [filters, searchVal, statusVal]);
 
   const fetchClients = (current = filters) => {
     getClients(
@@ -35,7 +65,7 @@ export default function ClientsListing() {
   };
 
   useEffect(() => {
-    fetchClients({ ...filters, page: 1 });
+    fetchClients(filters);
   }, []);
 
   const handleApplyFilters = () => {

@@ -18,6 +18,11 @@ import { Can } from "@/components/auth/Can";
 import { usePermissions } from "@/hooks/usePermissions";
 import { PERMISSIONS } from "@/utils/helpers/permissions/permission-constants";
 import { isErpAdminEmail } from "@/utils/helpers/permissions/erp-admin-access";
+import {
+  CUSTOMER_TYPES_FILTERS_KEY,
+  loadListFilters,
+  saveListFilters,
+} from "@/utils/helpers/common/list-filters-storage";
 import useStore from "@/hooks/useStore";
 import { siteRoutes } from "@/utils/helpers/enums/routes.enum";
 
@@ -56,8 +61,24 @@ export default function CustomerTypesListing() {
   const [customerTypes, setCustomerTypes] = useState<CustomerType[]>([]);
   const [totalElements, setTotalElements] = useState(0);
 
-  const [searchVal, setSearchVal] = useState("");
-  const [filters, setFilters] = useState<CustomerTypeFilters>(emptyFilters);
+  const savedFilters = loadListFilters(CUSTOMER_TYPES_FILTERS_KEY, {
+    ...emptyFilters,
+    searchVal: "",
+  });
+  const [searchVal, setSearchVal] = useState(
+    String(savedFilters.searchVal || savedFilters.search || ""),
+  );
+  const [filters, setFilters] = useState<CustomerTypeFilters>({
+    search: String(savedFilters.search || ""),
+    category: String(savedFilters.category || ""),
+    isActive: String(savedFilters.isActive || ""),
+    page: Number(savedFilters.page) || 1,
+    limit: Number(savedFilters.limit) || 10,
+  });
+
+  useEffect(() => {
+    saveListFilters(CUSTOMER_TYPES_FILTERS_KEY, { ...filters, searchVal });
+  }, [filters, searchVal]);
 
   const fetchCustomerTypes = (currentFilters: CustomerTypeFilters) => {
     const queryParams: any = {
@@ -74,7 +95,7 @@ export default function CustomerTypesListing() {
   };
 
   useEffect(() => {
-    fetchCustomerTypes({ ...emptyFilters, page: 1 });
+    fetchCustomerTypes(filters);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

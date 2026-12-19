@@ -355,7 +355,7 @@ export function groupPermissionsByModule(
     if (p.resource === "super_admin") continue;
     if (
       (p.resource === "attendance" && (p.action === "create" || p.action === "read")) ||
-      (p.resource === "leave" && (p.action === "create" || p.action === "read"))
+      (p.resource === "leave" && p.action === "read")
     ) {
       continue;
     }

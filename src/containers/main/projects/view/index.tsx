@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
+import ActivityHistory from "@/components/activity/ActivityHistory";
 import {
   Pencil,
   Building2,
@@ -653,6 +654,7 @@ export default function ProjectsView() {
           )}
         </AccordionSection>
       </div>
+      <ActivityHistory entityId={id} />
     </div>
   );
 }

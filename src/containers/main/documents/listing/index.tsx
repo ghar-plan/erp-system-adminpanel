@@ -14,6 +14,11 @@ import Button from "@/components/ui/Button";
 import { usePermissions } from "@/hooks/usePermissions";
 import { PERMISSIONS } from "@/utils/helpers/permissions/permission-constants";
 import { siteRoutes } from "@/utils/helpers/enums/routes.enum";
+import {
+  DOCUMENTS_FILTERS_KEY,
+  loadListFilters,
+  saveListFilters,
+} from "@/utils/helpers/common/list-filters-storage";
 
 type Props = {
   /** When set, the list is locked to that document type. */
@@ -51,13 +56,33 @@ export default function DocumentsListing({ type }: Props) {
   const [totalElements, setTotalElements] = useState(0);
   const [quotationCount, setQuotationCount] = useState(0);
   const [billCount, setBillCount] = useState(0);
-  const [searchVal, setSearchVal] = useState("");
-  const [typeFilter, setTypeFilter] = useState(type || "");
-  const [filters, setFilters] = useState({
+  const documentsFiltersKey = `${DOCUMENTS_FILTERS_KEY}.${type || "all"}`;
+  const savedFilters = loadListFilters(documentsFiltersKey, {
     search: "",
+    searchVal: "",
+    typeFilter: type || "",
     page: 1,
     limit: 10,
   });
+  const [searchVal, setSearchVal] = useState(
+    String(savedFilters.searchVal || savedFilters.search || ""),
+  );
+  const [typeFilter, setTypeFilter] = useState(
+    String(savedFilters.typeFilter || type || ""),
+  );
+  const [filters, setFilters] = useState({
+    search: String(savedFilters.search || ""),
+    page: Number(savedFilters.page) || 1,
+    limit: Number(savedFilters.limit) || 10,
+  });
+
+  useEffect(() => {
+    saveListFilters(documentsFiltersKey, {
+      ...filters,
+      searchVal,
+      typeFilter,
+    });
+  }, [documentsFiltersKey, filters, searchVal, typeFilter]);
 
   const fetchRows = (current = filters, nextType = typeFilter) => {
     const queryParams: any = {
@@ -80,7 +105,7 @@ export default function DocumentsListing({ type }: Props) {
   };
 
   useEffect(() => {
-    fetchRows({ search: "", page: 1, limit: 10 });
+    fetchRows(filters, typeFilter);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [type]);
 

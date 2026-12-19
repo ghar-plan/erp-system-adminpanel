@@ -23,6 +23,10 @@ type EmployeeForm = {
   designation: string;
   employeeType: EmployeeType;
   projectId: string;
+  casualLeaveQuota: number;
+  medicalLeaveQuota: number;
+  emergencyLeaveQuota: number;
+  halfDayLeaveQuota: number;
 };
 
 const RADIUS_PRESETS = [10, 50, 100];
@@ -54,6 +58,10 @@ export default function EmployeesCreate() {
       designation: "",
       employeeType: "Permanent",
       projectId: "",
+      casualLeaveQuota: 0,
+      medicalLeaveQuota: 0,
+      emergencyLeaveQuota: 0,
+      halfDayLeaveQuota: 0,
     },
   });
 
@@ -104,6 +112,10 @@ export default function EmployeesCreate() {
       mobileNumber: form.mobileNumber.trim(),
       designation: form.designation.trim(),
       employeeType: form.employeeType,
+      casualLeaveQuota: Number(form.casualLeaveQuota) || 0,
+      medicalLeaveQuota: Number(form.medicalLeaveQuota) || 0,
+      emergencyLeaveQuota: Number(form.emergencyLeaveQuota) || 0,
+      halfDayLeaveQuota: Number(form.halfDayLeaveQuota) || 0,
       ...(form.employeeType === "Temporary"
         ? { projectId: form.projectId }
         : { projectId: null }),
@@ -236,6 +248,33 @@ export default function EmployeesCreate() {
                 {...register("designation", { required: "Designation is required", validate: (v) => v.trim().length > 0 || "Designation is required" })}
               />
               {errors.designation && <p className="mt-1.5 text-xs text-red-500 font-semibold">{errors.designation.message}</p>}
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            <div>
+              <h2 className="text-lg font-semibold text-foreground">Leave quota</h2>
+              <p className="text-xs text-muted-foreground mt-1">
+                Yearly allowance for this employee. Half day quota is the number of half-day leaves.
+              </p>
+            </div>
+            <div className="grid gap-4 md:grid-cols-2">
+              <div>
+                <label className="mb-2 block ui-form-label">Casual leave days</label>
+                <input type="number" min={0} step={0.5} className="common-input" {...register("casualLeaveQuota", { valueAsNumber: true, min: 0 })} />
+              </div>
+              <div>
+                <label className="mb-2 block ui-form-label">Medical leave days</label>
+                <input type="number" min={0} step={0.5} className="common-input" {...register("medicalLeaveQuota", { valueAsNumber: true, min: 0 })} />
+              </div>
+              <div>
+                <label className="mb-2 block ui-form-label">Emergency leave days</label>
+                <input type="number" min={0} step={0.5} className="common-input" {...register("emergencyLeaveQuota", { valueAsNumber: true, min: 0 })} />
+              </div>
+              <div>
+                <label className="mb-2 block ui-form-label">Half day leaves</label>
+                <input type="number" min={0} step={1} className="common-input" {...register("halfDayLeaveQuota", { valueAsNumber: true, min: 0 })} />
+              </div>
             </div>
           </div>
 

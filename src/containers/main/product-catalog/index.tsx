@@ -1,10 +1,15 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Tag, Timer } from "lucide-react";
 import ProductPricesListing from "@/containers/main/product-prices/listing";
 import TimeSpanListing from "@/containers/main/time-span/listing";
 import { usePermissions } from "@/hooks/usePermissions";
 import { PERMISSIONS } from "@/utils/helpers/permissions/permission-constants";
+import {
+  PRODUCT_CATALOG_TAB_KEY,
+  loadListFilters,
+  saveListFilters,
+} from "@/utils/helpers/common/list-filters-storage";
 
 type CatalogTab = "prices" | "timespan";
 
@@ -30,13 +35,21 @@ export default function ProductCatalogHub() {
     return list;
   }, [canPrices, canTimeSpan]);
 
-  const requested = (searchParams.get("tab") || "prices") as CatalogTab;
+  const savedTab = loadListFilters(PRODUCT_CATALOG_TAB_KEY, {
+    tab: "prices" as CatalogTab,
+  }).tab;
+  const requested = (searchParams.get("tab") || savedTab || "prices") as CatalogTab;
   const activeTab: CatalogTab =
     tabs.find((t) => t.id === requested)?.id || tabs[0]?.id || "prices";
 
   const setTab = (tab: CatalogTab) => {
+    saveListFilters(PRODUCT_CATALOG_TAB_KEY, { tab });
     setSearchParams(tab === "prices" ? {} : { tab }, { replace: true });
   };
+
+  useEffect(() => {
+    saveListFilters(PRODUCT_CATALOG_TAB_KEY, { tab: activeTab });
+  }, [activeTab]);
 
   if (!tabs.length) {
     return (

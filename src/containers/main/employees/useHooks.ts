@@ -108,6 +108,28 @@ const useEmployees = () => {
     return false;
   };
 
+  const setEmployeeStatus = async (
+    id: string,
+    status: boolean,
+    onSuccess?: () => void,
+  ) => {
+    const response = await Employees_APIS.setStatus(id, status);
+    if (response?.status === true) {
+      successToaster(
+        response.message ||
+          (status
+            ? "Employee enabled successfully"
+            : "Employee disabled successfully"),
+      );
+      onSuccess?.();
+      return true;
+    }
+    if (!response?.toasted) {
+      errorToaster(response?.message || "Failed to update employee status");
+    }
+    return false;
+  };
+
   const deleteEmployee = async (id: string, name: string, callback?: Function) => {
     const result = await confirmationPopup(
       `Delete ${name}`,
@@ -135,6 +157,7 @@ const useEmployees = () => {
     getEmployeeAttendance,
     getEmployeeLeaves,
     updateEmployee,
+    setEmployeeStatus,
     deleteEmployee,
   };
 };

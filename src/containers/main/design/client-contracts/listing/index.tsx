@@ -10,6 +10,11 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { PERMISSIONS } from "@/utils/helpers/permissions/permission-constants";
 import { getFilePathWithBackendUrl } from "@/utils/helpers/common/http-methods";
 import { siteRoutes } from "@/utils/helpers/enums/routes.enum";
+import {
+  DESIGN_CLIENT_CONTRACTS_FILTERS_KEY,
+  loadListFilters,
+  saveListFilters,
+} from "@/utils/helpers/common/list-filters-storage";
 
 interface ClientContractFilters {
   search: string;
@@ -26,13 +31,28 @@ export default function DesignClientContractsListing() {
   const showActions = canUpdate || canDelete;
   const [contracts, setContracts] = useState<any[]>([]);
   const [totalElements, setTotalElements] = useState(0);
-  const [searchVal, setSearchVal] = useState("");
-
-  const [filters, setFilters] = useState<ClientContractFilters>({
+  const savedFilters = loadListFilters(DESIGN_CLIENT_CONTRACTS_FILTERS_KEY, {
     search: "",
+    searchVal: "",
     page: 1,
     limit: 10,
   });
+  const [searchVal, setSearchVal] = useState(
+    String(savedFilters.searchVal || savedFilters.search || ""),
+  );
+
+  const [filters, setFilters] = useState<ClientContractFilters>({
+    search: String(savedFilters.search || ""),
+    page: Number(savedFilters.page) || 1,
+    limit: Number(savedFilters.limit) || 10,
+  });
+
+  useEffect(() => {
+    saveListFilters(DESIGN_CLIENT_CONTRACTS_FILTERS_KEY, {
+      ...filters,
+      searchVal,
+    });
+  }, [filters, searchVal]);
 
   const fetchContracts = (currentFilters: ClientContractFilters) => {
     const queryParams: any = {
@@ -44,7 +64,7 @@ export default function DesignClientContractsListing() {
   };
 
   useEffect(() => {
-    fetchContracts({ ...filters, page: 1 });
+    fetchContracts(filters);
   }, []);
 
   const handleApplyFilters = () => {

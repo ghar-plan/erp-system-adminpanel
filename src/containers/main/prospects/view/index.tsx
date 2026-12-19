@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useParams, useNavigate, Link, useLocation } from "react-router-dom";
+import ActivityHistory from "@/components/activity/ActivityHistory";
 import {
   prospectEditPath,
   resolveProspectModule,
@@ -343,6 +344,7 @@ export default function ProspectView() {
         </div>
         </Can>
       </div>
+      <ActivityHistory entityId={id} />
     </div>
   );
 }

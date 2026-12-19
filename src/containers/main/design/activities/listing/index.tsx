@@ -15,6 +15,11 @@ import Button from "@/components/ui/Button";
 import { Can } from "@/components/auth/Can";
 import { usePermissions } from "@/hooks/usePermissions";
 import { PERMISSIONS } from "@/utils/helpers/permissions/permission-constants";
+import {
+  DESIGN_ACTIVITIES_FILTERS_KEY,
+  loadListFilters,
+  saveListFilters,
+} from "@/utils/helpers/common/list-filters-storage";
 
 type NamedItem = { id: string; name: string };
 
@@ -37,7 +42,16 @@ export default function DesignActivitiesListing() {
   const canDelete = hasPermission(PERMISSIONS.DESIGN_ACTIVITY_DELETE);
 
   const [workStages, setWorkStages] = useState<NamedItem[]>([]);
-  const [searchQuery, setSearchQuery] = useState("");
+  const savedFilters = loadListFilters(DESIGN_ACTIVITIES_FILTERS_KEY, {
+    searchQuery: "",
+  });
+  const [searchQuery, setSearchQuery] = useState(
+    String(savedFilters.searchQuery || ""),
+  );
+
+  useEffect(() => {
+    saveListFilters(DESIGN_ACTIVITIES_FILTERS_KEY, { searchQuery });
+  }, [searchQuery]);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);

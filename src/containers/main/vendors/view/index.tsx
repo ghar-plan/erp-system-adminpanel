@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
+import ActivityHistory from "@/components/activity/ActivityHistory";
 import {
   Pencil,
   Users,
@@ -817,6 +818,7 @@ export default function VendorView() {
           </div>
         </div>
       </div>
+      <ActivityHistory entityId={id} />
     </div>
   );
 }

@@ -15,6 +15,11 @@ import {
 } from "../group-permissions";
 import useRoles from "../useHooks";
 import type { RbacRole } from "../types";
+import {
+  ROLES_FILTERS_KEY,
+  loadListFilters,
+  saveListFilters,
+} from "@/utils/helpers/common/list-filters-storage";
 
 export default function RolesListing() {
   const { hasPermission } = usePermissions();
@@ -24,12 +29,35 @@ export default function RolesListing() {
   const showActions = canUpdate || canDelete;
   const [list, setList] = useState<RbacRole[]>([]);
   const [totalElements, setTotalElements] = useState(0);
-  const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(10);
-  const [searchVal, setSearchVal] = useState("");
-  const [search, setSearch] = useState("");
-  const [statusVal, setStatusVal] = useState("");
-  const [status, setStatus] = useState("");
+  const savedFilters = loadListFilters(ROLES_FILTERS_KEY, {
+    page: 1,
+    limit: 10,
+    searchVal: "",
+    search: "",
+    statusVal: "",
+    status: "",
+  });
+  const [page, setPage] = useState(Number(savedFilters.page) || 1);
+  const [limit, setLimit] = useState(Number(savedFilters.limit) || 10);
+  const [searchVal, setSearchVal] = useState(
+    String(savedFilters.searchVal || savedFilters.search || ""),
+  );
+  const [search, setSearch] = useState(String(savedFilters.search || ""));
+  const [statusVal, setStatusVal] = useState(
+    String(savedFilters.statusVal || savedFilters.status || ""),
+  );
+  const [status, setStatus] = useState(String(savedFilters.status || ""));
+
+  useEffect(() => {
+    saveListFilters(ROLES_FILTERS_KEY, {
+      page,
+      limit,
+      searchVal,
+      search,
+      statusVal,
+      status,
+    });
+  }, [page, limit, searchVal, search, statusVal, status]);
   const [viewing, setViewing] = useState<RbacRole | null>(null);
 
   const viewingSections = useMemo(
@@ -53,7 +81,7 @@ export default function RolesListing() {
   };
 
   useEffect(() => {
-    fetchRoles(1, limit, search, status);
+    fetchRoles(page, limit, search, status);
   }, []);
 
   const handleApplyFilters = () => {

@@ -13,7 +13,6 @@ import {
   ArrowRight,
   ShieldCheck,
   Calendar,
-  User,
 } from "lucide-react";
 import Button from "@/components/ui/Button";
 import useCashflow from "../useHooks";
@@ -142,12 +141,7 @@ export default function ResolvePaymentModal({
     e.preventDefault();
     if (!transaction?.id) return;
 
-    if (!enteredBy && !loggedInName) {
-      setError("Logged-in user name is required for Entered By");
-      return;
-    }
-
-    if (!isFullOrAll && (!numericAmount || numericAmount <= 0)) {
+    if (!numericAmount || numericAmount <= 0) {
       setError("Please enter a valid installment amount");
       return;
     }
@@ -284,7 +278,6 @@ export default function ResolvePaymentModal({
                       <th className="py-2 px-3 text-left">Installment</th>
                       <th className="py-2 px-3 text-left">Date</th>
                       <th className="py-2 px-3 text-left">Source</th>
-                      <th className="py-2 px-3 text-left">Entered By</th>
                       <th className="py-2 px-3 text-right">Amount</th>
                     </tr>
                   </thead>
@@ -299,9 +292,6 @@ export default function ResolvePaymentModal({
                         </td>
                         <td className="py-2 px-3 text-muted-foreground">
                           {inst.paymentSource || "--"}
-                        </td>
-                        <td className="py-2 px-3 text-muted-foreground">
-                          {inst.enteredBy || "--"}
                         </td>
                         <td className="py-2 px-3 text-right font-bold text-emerald-600 dark:text-emerald-400">
                           PKR {Number(inst.amount).toLocaleString()}
@@ -415,20 +405,6 @@ export default function ResolvePaymentModal({
                       </option>
                     ))}
                   </select>
-                </div>
-
-                {/* Entered By ? locked to logged-in user */}
-                <div className="space-y-1 sm:col-span-2">
-                  <label className="text-xs font-bold text-foreground uppercase tracking-wider flex items-center gap-1">
-                    <User size={12} /> Entered By <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    readOnly
-                    tabIndex={-1}
-                    value={enteredBy || loggedInName}
-                    className="common-input text-sm h-10 w-full bg-muted-foreground/10 cursor-not-allowed"
-                  />
                 </div>
 
                 {/* Notes */}

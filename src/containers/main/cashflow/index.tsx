@@ -1,4 +1,9 @@
 import { useEffect, useRef, useState } from "react";
+import {
+  CONSTRUCTION_CASHFLOW_FILTERS_KEY,
+  loadListFilters,
+  saveListFilters,
+} from "@/utils/helpers/common/list-filters-storage";
 import useCashflow from "./useHooks";
 import CashInForm from "./components/CashInForm";
 import CashOutForm from "./components/CashOutForm";
@@ -15,6 +20,18 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { PERMISSIONS } from "@/utils/helpers/permissions/permission-constants";
 import { FileText } from "lucide-react";
 import useActivities from "@/containers/main/activities/useHooks";
+
+const emptyCashflowFilters = {
+  filterProject: "",
+  filterType: "",
+  filterSearch: "",
+  filterStartDate: "",
+  filterEndDate: "",
+  filterMiscellaneous: "",
+  filterSource: "",
+  page: 1,
+  limit: 10,
+};
 
 export default function Cashflow() {
   const { hasPermission } = usePermissions();
@@ -66,19 +83,47 @@ export default function Cashflow() {
   const [editDataIn, setEditDataIn] = useState<any>(null);
   const [editDataOut, setEditDataOut] = useState<any>(null);
 
+  const savedFilters = loadListFilters(
+    CONSTRUCTION_CASHFLOW_FILTERS_KEY,
+    emptyCashflowFilters,
+  );
+
   // Pagination states
   const [totalElements, setTotalElements] = useState(0);
-  const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(10);
+  const [page, setPage] = useState(Number(savedFilters.page) || 1);
+  const [limit, setLimit] = useState(Number(savedFilters.limit) || 10);
 
   // Filters state
-  const [filterProject, setFilterProject] = useState("");
-  const [filterType, setFilterType] = useState("");
-  const [filterSearch, setFilterSearch] = useState("");
-  const [filterStartDate, setFilterStartDate] = useState("");
-  const [filterEndDate, setFilterEndDate] = useState("");
-  const [filterMiscellaneous, setFilterMiscellaneous] = useState("");
-  const [filterSource, setFilterSource] = useState("");
+  const [filterProject, setFilterProject] = useState(
+    String(savedFilters.filterProject || ""),
+  );
+  const [filterType, setFilterType] = useState(
+    String(savedFilters.filterType || ""),
+  );
+  const [filterSearch, setFilterSearch] = useState(
+    String(savedFilters.filterSearch || ""),
+  );
+  const [filterStartDate, setFilterStartDate] = useState(
+    String(savedFilters.filterStartDate || ""),
+  );
+  const [filterEndDate, setFilterEndDate] = useState(
+    String(savedFilters.filterEndDate || ""),
+  );
+  const [filterMiscellaneous, setFilterMiscellaneous] = useState(
+    String(savedFilters.filterMiscellaneous || ""),
+  );
+  const [filterSource, setFilterSource] = useState(
+    String(savedFilters.filterSource || ""),
+  );
+  const previousFilters = useRef({
+    filterProject,
+    filterType,
+    filterSearch,
+    filterStartDate,
+    filterEndDate,
+    filterMiscellaneous,
+    filterSource,
+  });
 
   // Helper date formatters
   const formatDate = (dateString: string | Date) => {
@@ -153,9 +198,31 @@ export default function Cashflow() {
     fetchMetadata();
   }, [canRead]);
 
-  // Reset page to 1 when filters change
+  // Reset page to 1 when filters change, but keep the restored page on first load
   useEffect(() => {
-    setPage(1);
+    const previous = previousFilters.current;
+    const filtersChanged =
+      previous.filterProject !== filterProject ||
+      previous.filterType !== filterType ||
+      previous.filterSearch !== filterSearch ||
+      previous.filterStartDate !== filterStartDate ||
+      previous.filterEndDate !== filterEndDate ||
+      previous.filterMiscellaneous !== filterMiscellaneous ||
+      previous.filterSource !== filterSource;
+
+    previousFilters.current = {
+      filterProject,
+      filterType,
+      filterSearch,
+      filterStartDate,
+      filterEndDate,
+      filterMiscellaneous,
+      filterSource,
+    };
+
+    if (filtersChanged) {
+      setPage(1);
+    }
   }, [
     filterProject,
     filterType,
@@ -164,6 +231,30 @@ export default function Cashflow() {
     filterEndDate,
     filterMiscellaneous,
     filterSource,
+  ]);
+
+  useEffect(() => {
+    saveListFilters(CONSTRUCTION_CASHFLOW_FILTERS_KEY, {
+      filterProject,
+      filterType,
+      filterSearch,
+      filterStartDate,
+      filterEndDate,
+      filterMiscellaneous,
+      filterSource,
+      page,
+      limit,
+    });
+  }, [
+    filterProject,
+    filterType,
+    filterSearch,
+    filterStartDate,
+    filterEndDate,
+    filterMiscellaneous,
+    filterSource,
+    page,
+    limit,
   ]);
 
   useEffect(() => {

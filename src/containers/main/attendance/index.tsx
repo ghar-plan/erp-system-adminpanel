@@ -5,12 +5,16 @@ import useEmployees from "../employees/useHooks";
 import Pagination from "@/components/particles/table/pagination";
 import DataNotFound from "@/components/particles/table/data-not-found";
 import Button from "@/components/ui/Button";
-import { Can, CanAny } from "@/components/auth/Can";
 import { warningToaster } from "@/utils/helpers/common/alert-service";
 import { usePermissions } from "@/hooks/usePermissions";
 import { PERMISSIONS } from "@/utils/helpers/permissions/permission-constants";
 import type { AttendanceRecord } from "@/utils/helpers/models/attendance/attendance.dto";
 import type { Employee } from "@/utils/helpers/models/employees/employee.dto";
+import {
+  ATTENDANCE_FILTERS_KEY,
+  loadListFilters,
+  saveListFilters,
+} from "@/utils/helpers/common/list-filters-storage";
 
 function formatDateTime(value?: string | null) {
   if (!value) return "--";
@@ -32,8 +36,9 @@ function statusClass(status?: string) {
 }
 
 export default function AttendancePage() {
-  const { hasPermission } = usePermissions();
-  const canMark = hasPermission(PERMISSIONS.ATTENDANCE_CREATE);
+  const { hasPermission, isSuperAdmin } = usePermissions();
+  const canMark = hasPermission(PERMISSIONS.ATTENDANCE_CREATE) && !isSuperAdmin;
+  const canReadOwn = hasPermission(PERMISSIONS.ATTENDANCE_READ) && !isSuperAdmin;
   const canReadAll = hasPermission(PERMISSIONS.ATTENDANCE_READ_ALL);
   const { markCheckIn, markCheckOut, getToday, getMyAttendance, getAllAttendance } =
     useAttendance();
@@ -44,21 +49,64 @@ export default function AttendancePage() {
   const [busyAction, setBusyAction] = useState<"in" | "out" | null>(null);
   const [locationHint, setLocationHint] = useState("");
 
+  const savedFilters = loadListFilters(ATTENDANCE_FILTERS_KEY, {
+    myPage: 1,
+    myLimit: 10,
+    myStartDate: "",
+    myEndDate: "",
+    employeeId: "",
+    startDate: "",
+    endDate: "",
+    allPage: 1,
+    allLimit: 10,
+  });
   const [myRows, setMyRows] = useState<AttendanceRecord[]>([]);
   const [myTotal, setMyTotal] = useState(0);
-  const [myPage, setMyPage] = useState(1);
-  const [myLimit, setMyLimit] = useState(10);
-  const [myStartDate, setMyStartDate] = useState("");
-  const [myEndDate, setMyEndDate] = useState("");
+  const [myPage, setMyPage] = useState(Number(savedFilters.myPage) || 1);
+  const [myLimit, setMyLimit] = useState(Number(savedFilters.myLimit) || 10);
+  const [myStartDate, setMyStartDate] = useState(
+    String(savedFilters.myStartDate || ""),
+  );
+  const [myEndDate, setMyEndDate] = useState(
+    String(savedFilters.myEndDate || ""),
+  );
 
   const [allRows, setAllRows] = useState<AttendanceRecord[]>([]);
   const [allTotal, setAllTotal] = useState(0);
   const [employees, setEmployees] = useState<Employee[]>([]);
-  const [employeeId, setEmployeeId] = useState("");
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
-  const [allPage, setAllPage] = useState(1);
-  const [allLimit, setAllLimit] = useState(10);
+  const [employeeId, setEmployeeId] = useState(
+    String(savedFilters.employeeId || ""),
+  );
+  const [startDate, setStartDate] = useState(
+    String(savedFilters.startDate || ""),
+  );
+  const [endDate, setEndDate] = useState(String(savedFilters.endDate || ""));
+  const [allPage, setAllPage] = useState(Number(savedFilters.allPage) || 1);
+  const [allLimit, setAllLimit] = useState(Number(savedFilters.allLimit) || 10);
+
+  useEffect(() => {
+    saveListFilters(ATTENDANCE_FILTERS_KEY, {
+      myPage,
+      myLimit,
+      myStartDate,
+      myEndDate,
+      employeeId,
+      startDate,
+      endDate,
+      allPage,
+      allLimit,
+    });
+  }, [
+    myPage,
+    myLimit,
+    myStartDate,
+    myEndDate,
+    employeeId,
+    startDate,
+    endDate,
+    allPage,
+    allLimit,
+  ]);
 
   const fetchMine = (
     page = myPage,
@@ -99,14 +147,14 @@ export default function AttendancePage() {
   };
 
   useEffect(() => {
-    if (canMark) {
+    if (canMark || canReadOwn) {
       getMyEmployee(setEmployee);
       getToday(setToday);
+      fetchMine(myPage, myLimit, myStartDate, myEndDate);
     }
-    fetchMine(1, myLimit, "", "");
     if (canReadAll) {
       getAllEmployees(setEmployees);
-      fetchAll(1, allLimit, "", "", "");
+      fetchAll(allPage, allLimit, employeeId, startDate, endDate);
     }
   }, []);
 
@@ -169,11 +217,13 @@ export default function AttendancePage() {
       <div>
         <h1 className="text-2xl sm:text-3xl text-foreground font-bold">Attendance</h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Check in and out using your current GPS location. The server validates the geofence.
+          {isSuperAdmin
+            ? "Review check-in and check-out records for employees."
+            : "Check in and out using your current GPS location. The server validates the geofence."}
         </p>
       </div>
 
-      <Can permission={PERMISSIONS.ATTENDANCE_CREATE}>
+      {canMark ? (
         <div className="bg-card rounded-xl border border-border-main p-6 space-y-4">
           {!employee ? (
             <p className="text-sm text-muted-foreground">
@@ -263,9 +313,9 @@ export default function AttendancePage() {
             </>
           )}
         </div>
-      </Can>
+      ) : null}
 
-      <CanAny permissions={[PERMISSIONS.ATTENDANCE_READ, PERMISSIONS.ATTENDANCE_CREATE]}>
+      {canReadOwn || canMark ? (
         <div className="space-y-3">
           <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
             <Clock size={18} />
@@ -338,7 +388,7 @@ export default function AttendancePage() {
             />
           )}
         </div>
-      </CanAny>
+      ) : null}
 
       {canReadAll ? (
         <div className="space-y-3">

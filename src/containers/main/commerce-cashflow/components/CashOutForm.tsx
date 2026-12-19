@@ -47,9 +47,20 @@ interface OutstandingVendor {
 
 interface CashOutFormProps {
   purchases: OutstandingVendor[];
-  onSubmit: (data: CommerceCashOutFormInputs) => Promise<void>;
+  onSubmit: (data: CommerceCashOutFormInputs) => Promise<void | boolean>;
   submitting: boolean;
+  editData?: any;
+  onCancelEdit?: () => void;
 }
+
+const toDateInput = (value?: string | Date | null) => {
+  if (!value) return todayInput();
+  const raw = String(value);
+  if (/^\d{4}-\d{2}-\d{2}/.test(raw)) return raw.slice(0, 10);
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return todayInput();
+  return `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, "0")}-${String(parsed.getDate()).padStart(2, "0")}`;
+};
 
 const todayInput = () => {
   const d = new Date();
@@ -63,6 +74,8 @@ export default function CashOutForm({
   purchases,
   onSubmit,
   submitting,
+  editData,
+  onCancelEdit,
 }: CashOutFormProps) {
   const storeUser = useAppSelector((state) => state.sharedReducer.userData);
   const loggedInName = getLoggedInUserDisplayName(storeUser);
@@ -98,6 +111,16 @@ export default function CashOutForm({
       p.name === supplierName ||
       p.label === supplierName,
   );
+  const originalVendor = String(
+    editData?.supplierName || editData?.vendorName || "",
+  ).trim();
+  const editingSameVendor =
+    !!editData &&
+    String(supplierName || "")
+      .trim()
+      .toLowerCase() === originalVendor.toLowerCase();
+  const dueBoost = editingSameVendor ? Number(editData.editAmount || editData.amount || 0) : 0;
+  const availableDue = Number(selected?.balanceDue || 0) + dueBoost;
 
   useEffect(() => {
     if (loggedInName) {
@@ -106,13 +129,49 @@ export default function CashOutForm({
   }, [loggedInName, setValue]);
 
   useEffect(() => {
+    if (!editData) return;
+    const receiptUrl = editData.media?.url
+      ? getFilePathWithBackendUrl(editData.media.url)
+      : "";
+    reset({
+      supplierName:
+        editData.supplierName ||
+        editData.vendorName ||
+        editData.purchase?.supplierName ||
+        "",
+      installment: editData.installment || "Full Payment",
+      amount: String(editData.editAmount ?? editData.amount ?? ""),
+      entryDate: toDateInput(editData.entryDate),
+      enteredBy: editData.enteredBy || loggedInName,
+      paymentSource: editData.paymentSource || "Cash",
+      mediaId: editData.mediaId || editData.media?.id || "",
+      receiptUrl,
+    });
+  }, [editData, loggedInName, reset]);
+
+  useEffect(() => {
+    if (editData) return;
+    reset({
+      supplierName: "",
+      installment: "Full Payment",
+      amount: "",
+      entryDate: todayInput(),
+      enteredBy: loggedInName,
+      paymentSource: "Cash",
+      mediaId: "",
+      receiptUrl: "",
+    });
+  }, [editData, loggedInName, reset]);
+
+  useEffect(() => {
+    if (editData) return;
     if (!selected) return;
     if (selected.balanceDue > 0) {
       setValue("amount", String(selected.balanceDue));
     } else {
       setValue("amount", "");
     }
-  }, [selected?.id, selected?.balanceDue, setValue]);
+  }, [editData, selected?.id, selected?.balanceDue, setValue]);
 
   const handleReceiptChange = async (
     e: React.ChangeEvent<HTMLInputElement>,
@@ -137,7 +196,7 @@ export default function CashOutForm({
   };
 
   const handleFormSubmit = async (data: CommerceCashOutFormInputs) => {
-    const due = Number(selected?.balanceDue || 0);
+    const due = availableDue;
     const amount = Number(data.amount);
     if (due > 0 && amount > due + 0.001) {
       errorToaster(
@@ -149,7 +208,11 @@ export default function CashOutForm({
       errorToaster("This vendor has no outstanding balance due");
       return;
     }
-    await onSubmit({ ...data, enteredBy: loggedInName || data.enteredBy });
+    await onSubmit({
+      ...data,
+      enteredBy: editData?.enteredBy || loggedInName || data.enteredBy,
+    });
+    if (editData) return;
     reset({
       supplierName: "",
       installment: "Full Payment",
@@ -169,9 +232,13 @@ export default function CashOutForm({
           <ArrowUpCircle size={22} className="stroke-[2.5]" />
         </div>
         <div>
-          <h2 className="text-xl font-bold text-foreground">Cash Out</h2>
+          <h2 className="text-xl font-bold text-foreground">
+            {editData ? "Edit Cash Out" : "Cash Out"}
+          </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Pay vendor / supplier balance (applied FIFO across purchases)
+            {editData
+              ? "Update this payment. Vendor balances are recalculated."
+              : "Pay vendor / supplier balance (applied FIFO across purchases)"}
           </p>
         </div>
       </div>
@@ -198,7 +265,7 @@ export default function CashOutForm({
           {selected ? (
             <p className="mt-1.5 text-[11px] text-muted-foreground">
               Paid {Number(selected.amountPaid || 0).toLocaleString()} · Due{" "}
-              {Number(selected.balanceDue || 0).toLocaleString()}
+              {availableDue.toLocaleString()}
             </p>
           ) : null}
         </div>
@@ -261,19 +328,6 @@ export default function CashOutForm({
               className="common-input"
               {...register("entryDate", { required: "Date is required" })}
             />
-          </div>
-          <div>
-            <label className="mb-2 block ui-form-label">
-              Entered By <span className="text-red-500">*</span>
-            </label>
-            <input
-              type="text"
-              readOnly
-              tabIndex={-1}
-              value={loggedInName}
-              className="common-input bg-muted-foreground/10 cursor-not-allowed"
-            />
-            <input type="hidden" {...register("enteredBy")} />
           </div>
         </div>
 
@@ -368,20 +422,31 @@ export default function CashOutForm({
           </label>
         </div>
 
-        <button
-          type="submit"
-          disabled={submitting}
-          className="flex h-10 px-6 w-full items-center justify-center gap-2 rounded-md bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm tracking-wide transition-all cursor-pointer shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          {submitting ? (
-            <Loader2 className="animate-spin" size={16} />
-          ) : (
-            <>
-              <Banknote size={16} />
-              RECORD CASH OUT
-            </>
-          )}
-        </button>
+        <div className="flex gap-3">
+          <button
+            type="submit"
+            disabled={submitting}
+            className="flex h-10 px-6 w-full items-center justify-center gap-2 rounded-md bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm tracking-wide transition-all cursor-pointer shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {submitting ? (
+              <Loader2 className="animate-spin" size={16} />
+            ) : (
+              <>
+                <Banknote size={16} />
+                {editData ? "UPDATE CASH OUT" : "RECORD CASH OUT"}
+              </>
+            )}
+          </button>
+          {editData ? (
+            <button
+              type="button"
+              onClick={onCancelEdit}
+              className="flex h-10 px-6 items-center justify-center rounded-md bg-secondary text-secondary-foreground hover:bg-secondary/80 font-bold text-sm tracking-wide transition-all cursor-pointer shadow-sm"
+            >
+              Cancel
+            </button>
+          ) : null}
+        </div>
       </form>
     </div>
   );

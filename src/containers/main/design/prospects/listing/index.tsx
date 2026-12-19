@@ -14,6 +14,11 @@ import {
   DesignProspect,
   prospectTypeLabel,
 } from "@/utils/helpers/models/design/prospect.dto";
+import {
+  DESIGN_PROSPECTS_FILTERS_KEY,
+  loadListFilters,
+  saveListFilters,
+} from "@/utils/helpers/common/list-filters-storage";
 
 export default function DesignProspectsListing() {
   const { hasPermission } = usePermissions();
@@ -24,19 +29,49 @@ export default function DesignProspectsListing() {
   const showActions = canView || canUpdate || canDelete;
   const [prospects, setProspects] = useState<DesignProspect[]>([]);
 
+  const savedFilters = loadListFilters(DESIGN_PROSPECTS_FILTERS_KEY, {
+    search: "",
+    status: "",
+    prospectType: "",
+    page: 1,
+    limit: 10,
+  });
+
   // Applied (active) filter state — triggers API call
-  const [activeSearch, setActiveSearch] = useState("");
-  const [activeStatus, setActiveStatus] = useState("");
-  const [activeProspectType, setActiveProspectType] = useState("");
+  const [activeSearch, setActiveSearch] = useState(
+    String(savedFilters.search || ""),
+  );
+  const [activeStatus, setActiveStatus] = useState(
+    String(savedFilters.status || ""),
+  );
+  const [activeProspectType, setActiveProspectType] = useState(
+    String(savedFilters.prospectType || ""),
+  );
 
   // Draft states inside the filters card
-  const [draftSearch, setDraftSearch] = useState("");
-  const [draftStatus, setDraftStatus] = useState("");
-  const [draftProspectType, setDraftProspectType] = useState("");
+  const [draftSearch, setDraftSearch] = useState(
+    String(savedFilters.search || ""),
+  );
+  const [draftStatus, setDraftStatus] = useState(
+    String(savedFilters.status || ""),
+  );
+  const [draftProspectType, setDraftProspectType] = useState(
+    String(savedFilters.prospectType || ""),
+  );
 
   // Pagination states
-  const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(10);
+  const [page, setPage] = useState(Number(savedFilters.page) || 1);
+  const [limit, setLimit] = useState(Number(savedFilters.limit) || 10);
+
+  useEffect(() => {
+    saveListFilters(DESIGN_PROSPECTS_FILTERS_KEY, {
+      search: activeSearch,
+      status: activeStatus,
+      prospectType: activeProspectType,
+      page,
+      limit,
+    });
+  }, [activeSearch, activeStatus, activeProspectType, page, limit]);
 
   const fetchProspectsList = (
     search = activeSearch,
@@ -52,7 +87,8 @@ export default function DesignProspectsListing() {
 
   // Initial load
   useEffect(() => {
-    fetchProspectsList("", "", "");
+    fetchProspectsList(activeSearch, activeStatus, activeProspectType);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleApplyFilters = () => {

@@ -12,17 +12,45 @@ import {
 } from "../../roles/group-permissions";
 import usePermissionsAdmin from "../useHooks";
 import type { RbacPermission } from "../../roles/types";
+import {
+  PERMISSIONS_FILTERS_KEY,
+  loadListFilters,
+  saveListFilters,
+} from "@/utils/helpers/common/list-filters-storage";
 
 export default function PermissionsListing() {
   const { getPermissions, setPermissionStatus } = usePermissionsAdmin();
   const [list, setList] = useState<RbacPermission[]>([]);
   const [totalElements, setTotalElements] = useState(0);
-  const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(10);
-  const [searchVal, setSearchVal] = useState("");
-  const [search, setSearch] = useState("");
-  const [statusVal, setStatusVal] = useState("");
-  const [status, setStatus] = useState("");
+  const savedFilters = loadListFilters(PERMISSIONS_FILTERS_KEY, {
+    page: 1,
+    limit: 10,
+    searchVal: "",
+    search: "",
+    statusVal: "",
+    status: "",
+  });
+  const [page, setPage] = useState(Number(savedFilters.page) || 1);
+  const [limit, setLimit] = useState(Number(savedFilters.limit) || 10);
+  const [searchVal, setSearchVal] = useState(
+    String(savedFilters.searchVal || savedFilters.search || ""),
+  );
+  const [search, setSearch] = useState(String(savedFilters.search || ""));
+  const [statusVal, setStatusVal] = useState(
+    String(savedFilters.statusVal || savedFilters.status || ""),
+  );
+  const [status, setStatus] = useState(String(savedFilters.status || ""));
+
+  useEffect(() => {
+    saveListFilters(PERMISSIONS_FILTERS_KEY, {
+      page,
+      limit,
+      searchVal,
+      search,
+      statusVal,
+      status,
+    });
+  }, [page, limit, searchVal, search, statusVal, status]);
 
   const fetchPermissions = (
     nextPage = page,
@@ -40,7 +68,7 @@ export default function PermissionsListing() {
   };
 
   useEffect(() => {
-    fetchPermissions(1, limit, search, status);
+    fetchPermissions(page, limit, search, status);
   }, []);
 
   const handleApplyFilters = () => {

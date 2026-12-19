@@ -23,6 +23,11 @@ import { Can } from "@/components/auth/Can";
 import { usePermissions } from "@/hooks/usePermissions";
 import { PERMISSIONS } from "@/utils/helpers/permissions/permission-constants";
 import { siteRoutes } from "@/utils/helpers/enums/routes.enum";
+import {
+  DESIGN_PROJECT_FILTERS_KEY,
+  loadListFilters,
+  saveListFilters,
+} from "@/utils/helpers/common/list-filters-storage";
 
 interface ProjectFilters {
   region: string;
@@ -72,7 +77,9 @@ export default function DesignProjectListing() {
     }>,
   });
 
-  const [filters, setFilters] = useState<ProjectFilters>(emptyFilters);
+  const [filters, setFilters] = useState<ProjectFilters>(() =>
+    loadListFilters(DESIGN_PROJECT_FILTERS_KEY, emptyFilters),
+  );
 
   const fetchProjects = (currentFilters: ProjectFilters) => {
     const queryParams: any = {
@@ -88,12 +95,13 @@ export default function DesignProjectListing() {
     if (currentFilters.startDate) queryParams.startDate = currentFilters.startDate;
     if (currentFilters.endDate) queryParams.endDate = currentFilters.endDate;
 
+    saveListFilters(DESIGN_PROJECT_FILTERS_KEY, currentFilters);
     getProjects(setProjects, queryParams, setTotalElements);
   };
 
   useEffect(() => {
     getProjectFilterOptions(setFilterOptions);
-    fetchProjects({ ...emptyFilters, page: 1 });
+    fetchProjects(filters);
   }, []);
 
   const handleChangeFilter = (

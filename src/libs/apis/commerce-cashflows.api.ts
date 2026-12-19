@@ -1,11 +1,16 @@
 import {
   getRequest,
+  patchRequest,
   postRequest,
 } from "../../utils/helpers/common/http-methods";
 
 export const CommerceCashflows_APIS = {
   createIn: (body: any) => postRequest("/v1/commerce-cashflows/in", body),
   createOut: (body: any) => postRequest("/v1/commerce-cashflows/out", body),
+  updateIn: (id: string, body: any) =>
+    patchRequest(`/v1/commerce-cashflows/in/${id}`, body),
+  updateOut: (id: string, body: any) =>
+    patchRequest(`/v1/commerce-cashflows/out/${id}`, body),
   getAllCombined: (params: any = {}) =>
     getRequest("/v1/commerce-cashflows", params),
   getFilterOptions: () =>

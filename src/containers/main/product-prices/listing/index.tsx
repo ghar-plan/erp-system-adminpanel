@@ -46,6 +46,11 @@ import Button from "@/components/ui/Button";
 import { Can } from "@/components/auth/Can";
 import { PERMISSIONS } from "@/utils/helpers/permissions/permission-constants";
 import { errorToaster } from "@/utils/helpers/common/alert-service";
+import {
+  PRODUCT_PRICES_FILTERS_KEY,
+  loadListFilters,
+  saveListFilters,
+} from "@/utils/helpers/common/list-filters-storage";
 
 /** Keep decimals on this screen (e.g. 4.5) — do not round. */
 const formatPrice = (value?: number | string | null) => {
@@ -113,13 +118,41 @@ export default function ProductPricesListing() {
     ProductSkuGroup[] | null
   >(null);
 
-  const [searchVal, setSearchVal] = useState("");
-  const [appliedSearch, setAppliedSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<PriceStatusFilter>("all");
-  const [appliedStatus, setAppliedStatus] =
-    useState<PriceStatusFilter>("all");
-  const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(10);
+  const savedFilters = loadListFilters(PRODUCT_PRICES_FILTERS_KEY, {
+    searchVal: "",
+    appliedSearch: "",
+    statusFilter: "all" as PriceStatusFilter,
+    appliedStatus: "all" as PriceStatusFilter,
+    page: 1,
+    limit: 10,
+  });
+  const restoredStatus = (value: unknown): PriceStatusFilter =>
+    value === "missing" || value === "set" ? value : "all";
+  const [searchVal, setSearchVal] = useState(
+    String(savedFilters.searchVal || savedFilters.appliedSearch || ""),
+  );
+  const [appliedSearch, setAppliedSearch] = useState(
+    String(savedFilters.appliedSearch || ""),
+  );
+  const [statusFilter, setStatusFilter] = useState<PriceStatusFilter>(
+    restoredStatus(savedFilters.statusFilter || savedFilters.appliedStatus),
+  );
+  const [appliedStatus, setAppliedStatus] = useState<PriceStatusFilter>(
+    restoredStatus(savedFilters.appliedStatus),
+  );
+  const [page, setPage] = useState(Number(savedFilters.page) || 1);
+  const [limit, setLimit] = useState(Number(savedFilters.limit) || 10);
+
+  useEffect(() => {
+    saveListFilters(PRODUCT_PRICES_FILTERS_KEY, {
+      searchVal,
+      appliedSearch,
+      statusFilter,
+      appliedStatus,
+      page,
+      limit,
+    });
+  }, [searchVal, appliedSearch, statusFilter, appliedStatus, page, limit]);
 
   const [historyProduct, setHistoryProduct] = useState<{
     id: string;
@@ -238,6 +271,9 @@ export default function ProductPricesListing() {
         }
         const map = await getPriceMap();
         setPriceMap(map);
+        await loadProducts(page, limit, appliedSearch, appliedStatus, map, {
+          manageLoading: false,
+        });
       } finally {
         setLoading(false);
       }

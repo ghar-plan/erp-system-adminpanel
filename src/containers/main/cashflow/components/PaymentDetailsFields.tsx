@@ -16,8 +16,6 @@ import {
 } from "@/utils/helpers/models/cashflow/cashflow.dto";
 import { getFilePathWithBackendUrl } from "@/utils/helpers/common/http-methods";
 import { errorToaster } from "@/utils/helpers/common/alert-service";
-import { getLoggedInUserDisplayName } from "@/utils/helpers/common/logged-in-user";
-import { useAppSelector } from "@/store/hooks";
 import useCashflow from "../useHooks";
 
 interface PaymentDetailsFieldsProps {
@@ -121,8 +119,6 @@ export default function PaymentDetailsFields({
   hideDate = false,
   totalAmount = 0,
 }: PaymentDetailsFieldsProps) {
-  const storeUser = useAppSelector((state) => state.sharedReducer.userData);
-  const loggedInName = getLoggedInUserDisplayName(storeUser);
   const paymentSource = watch("paymentSource");
   const status = watch("status");
   const paidAmount = watch("paidAmount");
@@ -131,16 +127,6 @@ export default function PaymentDetailsFields({
   const { uploadReceipt } = useCashflow();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploadingReceipt, setUploadingReceipt] = useState(false);
-
-  // Always lock Entered By to the logged-in user (create + update).
-  // Re-apply whenever form reset clears it (parent reset runs after mount).
-  useEffect(() => {
-    if (!loggedInName) return;
-    setValue("enteredBy", loggedInName, {
-      shouldValidate: true,
-      shouldDirty: false,
-    });
-  }, [loggedInName, setValue, paymentSource, paidAmount, receiptUrl]);
 
   // Auto calculate remainingAmount and suggest status when paidAmount or totalAmount or paymentSource changes for Cash Out
   useEffect(() => {
@@ -227,31 +213,6 @@ export default function PaymentDetailsFields({
           </div>
         )}
 
-        <div>
-          <label className="mb-2 block ui-form-label">
-            Entered By <span className="text-red-500">*</span>
-          </label>
-          <input
-            type="text"
-            readOnly
-            tabIndex={-1}
-            value={loggedInName}
-            className={`common-input bg-muted-foreground/10 cursor-not-allowed ${
-              errors.enteredBy ? "border-red-500 focus:border-red-500" : ""
-            }`}
-          />
-          <input
-            type="hidden"
-            {...register("enteredBy", {
-              required: "Entered By is required",
-            })}
-          />
-          {!loggedInName && (
-            <p className="mt-1 text-xs text-danger-text font-semibold">
-              Unable to resolve logged-in user name
-            </p>
-          )}
-        </div>
       </div>
 
       {!hidePaymentSource && (

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { MapPin, Pencil, Phone, User } from "lucide-react";
+import ActivityHistory from "@/components/activity/ActivityHistory";
+import { CalendarDays, Clock, MapPin, Pencil, Phone, User } from "lucide-react";
 import { IoArrowBackOutline } from "react-icons/io5";
 import useEmployees from "../useHooks";
 import { Employee } from "@/utils/helpers/models/employees/employee.dto";
@@ -11,7 +12,14 @@ import Pagination from "@/components/particles/table/pagination";
 import DataNotFound from "@/components/particles/table/data-not-found";
 import Button from "@/components/ui/Button";
 import type { AttendanceRecord } from "@/utils/helpers/models/attendance/attendance.dto";
-import type { LeaveRequest } from "@/utils/helpers/models/leaves/leave.dto";
+import type { LeaveQuotaSummary, LeaveRequest } from "@/utils/helpers/models/leaves/leave.dto";
+import { leaveTypeLabel } from "@/utils/helpers/models/leaves/leave.dto";
+import useLeaves from "../../leaves/useHooks";
+import {
+  EMPLOYEE_VIEW_FILTERS_KEY,
+  loadListFilters,
+  saveListFilters,
+} from "@/utils/helpers/common/list-filters-storage";
 
 function formatDateTime(value?: string | null) {
   if (!value) return "--";
@@ -43,26 +51,92 @@ function leaveStatusClass(status?: string) {
   return "bg-info-bg text-info-text border border-panel-border";
 }
 
+type RecordsTab = "attendance" | "leave";
+
+const RECORD_TABS: { id: RecordsTab; label: string; icon: typeof Clock }[] = [
+  { id: "attendance", label: "Attendance", icon: Clock },
+  { id: "leave", label: "Leave Management", icon: CalendarDays },
+];
+
 export default function EmployeesView() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { getEmployeeById, getEmployeeAttendance, getEmployeeLeaves } = useEmployees();
+  const { getEmployeeQuota } = useLeaves();
   const [employee, setEmployee] = useState<Employee | null>(null);
+  const [leaveQuota, setLeaveQuota] = useState<LeaveQuotaSummary | null>(null);
 
+  const employeeViewFiltersKey = `${EMPLOYEE_VIEW_FILTERS_KEY}.${id || "unknown"}`;
+  const savedFilters = loadListFilters(employeeViewFiltersKey, {
+    attendanceStart: "",
+    attendanceEnd: "",
+    attendancePage: 1,
+    attendanceLimit: 10,
+    leaveStatus: "",
+    leaveStart: "",
+    leaveEnd: "",
+    leavePage: 1,
+    leaveLimit: 10,
+    recordsTab: "attendance" as RecordsTab,
+  });
   const [attendanceRows, setAttendanceRows] = useState<AttendanceRecord[]>([]);
   const [attendanceTotal, setAttendanceTotal] = useState(0);
-  const [attendanceStart, setAttendanceStart] = useState("");
-  const [attendanceEnd, setAttendanceEnd] = useState("");
-  const [attendancePage, setAttendancePage] = useState(1);
-  const [attendanceLimit, setAttendanceLimit] = useState(10);
+  const [attendanceStart, setAttendanceStart] = useState(
+    String(savedFilters.attendanceStart || ""),
+  );
+  const [attendanceEnd, setAttendanceEnd] = useState(
+    String(savedFilters.attendanceEnd || ""),
+  );
+  const [attendancePage, setAttendancePage] = useState(
+    Number(savedFilters.attendancePage) || 1,
+  );
+  const [attendanceLimit, setAttendanceLimit] = useState(
+    Number(savedFilters.attendanceLimit) || 10,
+  );
 
   const [leaveRows, setLeaveRows] = useState<LeaveRequest[]>([]);
   const [leaveTotal, setLeaveTotal] = useState(0);
-  const [leaveStatus, setLeaveStatus] = useState("");
-  const [leaveStart, setLeaveStart] = useState("");
-  const [leaveEnd, setLeaveEnd] = useState("");
-  const [leavePage, setLeavePage] = useState(1);
-  const [leaveLimit, setLeaveLimit] = useState(10);
+  const [leaveStatus, setLeaveStatus] = useState(
+    String(savedFilters.leaveStatus || ""),
+  );
+  const [leaveStart, setLeaveStart] = useState(
+    String(savedFilters.leaveStart || ""),
+  );
+  const [leaveEnd, setLeaveEnd] = useState(String(savedFilters.leaveEnd || ""));
+  const [leavePage, setLeavePage] = useState(Number(savedFilters.leavePage) || 1);
+  const [leaveLimit, setLeaveLimit] = useState(
+    Number(savedFilters.leaveLimit) || 10,
+  );
+  const [recordsTab, setRecordsTab] = useState<RecordsTab>(
+    savedFilters.recordsTab === "leave" ? "leave" : "attendance",
+  );
+
+  useEffect(() => {
+    saveListFilters(employeeViewFiltersKey, {
+      attendanceStart,
+      attendanceEnd,
+      attendancePage,
+      attendanceLimit,
+      leaveStatus,
+      leaveStart,
+      leaveEnd,
+      leavePage,
+      leaveLimit,
+      recordsTab,
+    });
+  }, [
+    employeeViewFiltersKey,
+    attendanceStart,
+    attendanceEnd,
+    attendancePage,
+    attendanceLimit,
+    leaveStatus,
+    leaveStart,
+    leaveEnd,
+    leavePage,
+    leaveLimit,
+    recordsTab,
+  ]);
 
   const fetchAttendance = (
     page = attendancePage,
@@ -95,8 +169,14 @@ export default function EmployeesView() {
   useEffect(() => {
     if (!id) return;
     getEmployeeById(id, setEmployee);
-    fetchAttendance(1, attendanceLimit, "", "");
-    fetchLeaves(1, leaveLimit, "", "", "");
+    getEmployeeQuota(id, setLeaveQuota);
+    fetchAttendance(
+      attendancePage,
+      attendanceLimit,
+      attendanceStart,
+      attendanceEnd,
+    );
+    fetchLeaves(leavePage, leaveLimit, leaveStatus, leaveStart, leaveEnd);
   }, [id]);
 
   if (!employee) return null;
@@ -125,6 +205,10 @@ export default function EmployeesView() {
     { label: "Attendance Latitude", value: String(employee.lat) },
     { label: "Attendance Longitude", value: String(employee.lng) },
     { label: "Allowed Radius", value: `${employee.radius} meters` },
+    { label: "Casual leave quota", value: `${Number(employee.casualLeaveQuota) || 0} days` },
+    { label: "Medical leave quota", value: `${Number(employee.medicalLeaveQuota) || 0} days` },
+    { label: "Emergency leave quota", value: `${Number(employee.emergencyLeaveQuota) || 0} days` },
+    { label: "Half day leave quota", value: `${Number(employee.halfDayLeaveQuota) || 0}` },
   ];
 
   return (
@@ -192,219 +276,267 @@ export default function EmployeesView() {
           </div>
         ))}
       </div>
-
-      <div className="space-y-3">
-        <h2 className="text-lg font-bold text-foreground">Attendance</h2>
-        <div className="bg-muted-foreground/5 border border-border-main p-4 rounded-xl shadow-xs flex flex-wrap items-end gap-3">
-          <div className="flex flex-col gap-1">
-            <label className="text-xs text-foreground font-medium">Start date</label>
-            <input
-              type="date"
-              value={attendanceStart}
-              onChange={(e) => setAttendanceStart(e.target.value)}
-              className="common-input text-sm h-10"
-            />
-          </div>
-          <div className="flex flex-col gap-1">
-            <label className="text-xs text-foreground font-medium">End date</label>
-            <input
-              type="date"
-              value={attendanceEnd}
-              onChange={(e) => setAttendanceEnd(e.target.value)}
-              className="common-input text-sm h-10"
-            />
-          </div>
-          <div className="flex gap-2">
-            <Button
-              variant="primary"
-              className="h-10 text-xs px-6 font-semibold !py-0"
-              onClick={() => {
-                setAttendancePage(1);
-                fetchAttendance(1, attendanceLimit, attendanceStart, attendanceEnd);
-              }}
-            >
-              Apply
-            </Button>
-            <Button
-              variant="secondary"
-              className="h-10 text-xs px-6 font-semibold !py-0"
-              onClick={() => {
-                setAttendanceStart("");
-                setAttendanceEnd("");
-                setAttendancePage(1);
-                fetchAttendance(1, attendanceLimit, "", "");
-              }}
-            >
-              Reset
-            </Button>
+      {leaveQuota ? (
+        <div className="bg-card rounded-xl border border-border-main p-6 space-y-3">
+          <h2 className="text-lg font-semibold text-foreground">Leave balance {leaveQuota.year}</h2>
+          <div className="grid gap-4 md:grid-cols-4">
+            {[
+              { label: "Casual", bucket: leaveQuota.casual },
+              { label: "Medical", bucket: leaveQuota.medical },
+              { label: "Emergency", bucket: leaveQuota.emergency },
+              { label: "Half day", bucket: leaveQuota.halfDay },
+            ].map((item) => (
+              <div key={item.label} className="rounded-lg border border-border-main p-4">
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{item.label}</p>
+                <p className="mt-1 text-lg font-bold text-foreground">{item.bucket.remaining} remaining</p>
+                <p className="text-xs text-muted-foreground">
+                  Used {item.bucket.used} of {item.bucket.quota}
+                </p>
+              </div>
+            ))}
           </div>
         </div>
-        {attendanceRows.length ? (
-          <div className="bg-card rounded-xl border border-border-main overflow-hidden shadow-xs">
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-border-main">
-                <thead className="bg-muted-foreground/5">
-                  <tr>
-                    {["Date", "Check In", "Check Out", "Status"].map((column) => (
-                      <th
-                        key={column}
-                        className="px-6 py-4 text-xs font-bold text-left text-muted-foreground uppercase tracking-wider whitespace-nowrap"
-                      >
-                        {column}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border-main bg-card text-foreground">
-                  {attendanceRows.map((row) => (
-                    <tr key={row.id} className="hover:bg-muted-foreground/5">
-                      <td className="table-td">{row.date || "--"}</td>
-                      <td className="table-td">{formatDateTime(row.checkInAt)}</td>
-                      <td className="table-td">{formatDateTime(row.checkOutAt)}</td>
-                      <td className="table-td">
-                        <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ${attendanceStatusClass(row.status)}`}>
-                          {attendanceStatusLabel(row.status)}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        ) : (
-          <DataNotFound show={true} />
-        )}
-        {attendanceTotal > 0 && (
-          <Pagination
-            count={attendanceTotal}
-            page={attendancePage}
-            limit={attendanceLimit}
-            onPageChange={(pageInfo) => {
-              const nextPage = pageInfo.selected + 1;
-              setAttendancePage(nextPage);
-              setAttendanceLimit(pageInfo.limit);
-              fetchAttendance(nextPage, pageInfo.limit, attendanceStart, attendanceEnd);
-            }}
-          />
-        )}
-      </div>
+      ) : null}
 
-      <div className="space-y-3">
-        <h2 className="text-lg font-bold text-foreground">Leave Management</h2>
-        <div className="bg-muted-foreground/5 border border-border-main p-4 rounded-xl shadow-xs flex flex-wrap items-end gap-3">
-          <div className="flex flex-col gap-1">
-            <label className="text-xs text-foreground font-medium">Status</label>
-            <select
-              value={leaveStatus}
-              onChange={(e) => setLeaveStatus(e.target.value)}
-              className="common-input text-sm h-10"
-            >
-              <option value="">All</option>
-              <option value="pending">Pending</option>
-              <option value="approved">Approved</option>
-              <option value="rejected">Rejected</option>
-              <option value="cancelled">Cancelled</option>
-            </select>
-          </div>
-          <div className="flex flex-col gap-1">
-            <label className="text-xs text-foreground font-medium">Start date</label>
-            <input
-              type="date"
-              value={leaveStart}
-              onChange={(e) => setLeaveStart(e.target.value)}
-              className="common-input text-sm h-10"
-            />
-          </div>
-          <div className="flex flex-col gap-1">
-            <label className="text-xs text-foreground font-medium">End date</label>
-            <input
-              type="date"
-              value={leaveEnd}
-              onChange={(e) => setLeaveEnd(e.target.value)}
-              className="common-input text-sm h-10"
-            />
-          </div>
-          <div className="flex gap-2">
-            <Button
-              variant="primary"
-              className="h-10 text-xs px-6 font-semibold !py-0"
-              onClick={() => {
-                setLeavePage(1);
-                fetchLeaves(1, leaveLimit, leaveStatus, leaveStart, leaveEnd);
-              }}
-            >
-              Apply
-            </Button>
-            <Button
-              variant="secondary"
-              className="h-10 text-xs px-6 font-semibold !py-0"
-              onClick={() => {
-                setLeaveStatus("");
-                setLeaveStart("");
-                setLeaveEnd("");
-                setLeavePage(1);
-                fetchLeaves(1, leaveLimit, "", "", "");
-              }}
-            >
-              Reset
-            </Button>
-          </div>
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center gap-2 border-b border-border-main pb-1">
+          {RECORD_TABS.map((tab) => {
+            const Icon = tab.icon;
+            const isActive = recordsTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setRecordsTab(tab.id)}
+                className={`inline-flex items-center gap-2 px-4 py-2.5 text-sm font-bold rounded-t-lg border-b-2 transition-all cursor-pointer ${
+                  isActive
+                    ? "border-primary text-primary bg-primary/5"
+                    : "border-transparent text-muted-foreground hover:text-foreground hover:bg-muted/40"
+                }`}
+              >
+                <Icon size={16} />
+                {tab.label}
+              </button>
+            );
+          })}
         </div>
-        {leaveRows.length ? (
-          <div className="bg-card rounded-xl border border-border-main overflow-hidden shadow-xs">
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-border-main">
-                <thead className="bg-muted-foreground/5">
-                  <tr>
-                    {["Dates", "Reason", "Status", "Reviewed"].map((column) => (
-                      <th
-                        key={column}
-                        className="px-6 py-4 text-xs font-bold text-left text-muted-foreground uppercase tracking-wider whitespace-nowrap"
-                      >
-                        {column}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border-main bg-card text-foreground">
-                  {leaveRows.map((row) => (
-                    <tr key={row.id} className="hover:bg-muted-foreground/5">
-                      <td className="table-td whitespace-nowrap">
-                        {row.startDate} → {row.endDate}
-                      </td>
-                      <td className="table-td max-w-sm">{row.reason || "--"}</td>
-                      <td className="table-td">
-                        <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ${leaveStatusClass(row.status)}`}>
-                          {leaveStatusLabel(row.status)}
-                        </span>
-                      </td>
-                      <td className="table-td">
-                        {row.reviewedBy?.fullName || formatDateTime(row.reviewedAt)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+
+        {recordsTab === "attendance" ? (
+          <div className="space-y-3">
+            <div className="bg-muted-foreground/5 border border-border-main p-4 rounded-xl shadow-xs flex flex-wrap items-end gap-3">
+              <div className="flex flex-col gap-1">
+                <label className="text-xs text-foreground font-medium">Start date</label>
+                <input
+                  type="date"
+                  value={attendanceStart}
+                  onChange={(e) => setAttendanceStart(e.target.value)}
+                  className="common-input text-sm h-10"
+                />
+              </div>
+              <div className="flex flex-col gap-1">
+                <label className="text-xs text-foreground font-medium">End date</label>
+                <input
+                  type="date"
+                  value={attendanceEnd}
+                  onChange={(e) => setAttendanceEnd(e.target.value)}
+                  className="common-input text-sm h-10"
+                />
+              </div>
+              <div className="flex gap-2">
+                <Button
+                  variant="primary"
+                  className="h-10 text-xs px-6 font-semibold !py-0"
+                  onClick={() => {
+                    setAttendancePage(1);
+                    fetchAttendance(1, attendanceLimit, attendanceStart, attendanceEnd);
+                  }}
+                >
+                  Apply
+                </Button>
+                <Button
+                  variant="secondary"
+                  className="h-10 text-xs px-6 font-semibold !py-0"
+                  onClick={() => {
+                    setAttendanceStart("");
+                    setAttendanceEnd("");
+                    setAttendancePage(1);
+                    fetchAttendance(1, attendanceLimit, "", "");
+                  }}
+                >
+                  Reset
+                </Button>
+              </div>
             </div>
+            {attendanceRows.length ? (
+              <div className="bg-card rounded-xl border border-border-main overflow-hidden shadow-xs">
+                <div className="overflow-x-auto">
+                  <table className="min-w-full divide-y divide-border-main">
+                    <thead className="bg-muted-foreground/5">
+                      <tr>
+                        {["Date", "Check In", "Check Out", "Status"].map((column) => (
+                          <th
+                            key={column}
+                            className="px-6 py-4 text-xs font-bold text-left text-muted-foreground uppercase tracking-wider whitespace-nowrap"
+                          >
+                            {column}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border-main bg-card text-foreground">
+                      {attendanceRows.map((row) => (
+                        <tr key={row.id} className="hover:bg-muted-foreground/5">
+                          <td className="table-td">{row.date || "--"}</td>
+                          <td className="table-td">{formatDateTime(row.checkInAt)}</td>
+                          <td className="table-td">{formatDateTime(row.checkOutAt)}</td>
+                          <td className="table-td">
+                            <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ${attendanceStatusClass(row.status)}`}>
+                              {attendanceStatusLabel(row.status)}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            ) : (
+              <DataNotFound show={true} />
+            )}
+            {attendanceTotal > 0 && (
+              <Pagination
+                count={attendanceTotal}
+                page={attendancePage}
+                limit={attendanceLimit}
+                onPageChange={(pageInfo) => {
+                  const nextPage = pageInfo.selected + 1;
+                  setAttendancePage(nextPage);
+                  setAttendanceLimit(pageInfo.limit);
+                  fetchAttendance(nextPage, pageInfo.limit, attendanceStart, attendanceEnd);
+                }}
+              />
+            )}
           </div>
         ) : (
-          <DataNotFound show={true} />
-        )}
-        {leaveTotal > 0 && (
-          <Pagination
-            count={leaveTotal}
-            page={leavePage}
-            limit={leaveLimit}
-            onPageChange={(pageInfo) => {
-              const nextPage = pageInfo.selected + 1;
-              setLeavePage(nextPage);
-              setLeaveLimit(pageInfo.limit);
-              fetchLeaves(nextPage, pageInfo.limit, leaveStatus, leaveStart, leaveEnd);
-            }}
-          />
+          <div className="space-y-3">
+            <div className="bg-muted-foreground/5 border border-border-main p-4 rounded-xl shadow-xs flex flex-wrap items-end gap-3">
+              <div className="flex flex-col gap-1">
+                <label className="text-xs text-foreground font-medium">Status</label>
+                <select
+                  value={leaveStatus}
+                  onChange={(e) => setLeaveStatus(e.target.value)}
+                  className="common-input text-sm h-10"
+                >
+                  <option value="">All</option>
+                  <option value="pending">Pending</option>
+                  <option value="approved">Approved</option>
+                  <option value="rejected">Rejected</option>
+                  <option value="cancelled">Cancelled</option>
+                </select>
+              </div>
+              <div className="flex flex-col gap-1">
+                <label className="text-xs text-foreground font-medium">Start date</label>
+                <input
+                  type="date"
+                  value={leaveStart}
+                  onChange={(e) => setLeaveStart(e.target.value)}
+                  className="common-input text-sm h-10"
+                />
+              </div>
+              <div className="flex flex-col gap-1">
+                <label className="text-xs text-foreground font-medium">End date</label>
+                <input
+                  type="date"
+                  value={leaveEnd}
+                  onChange={(e) => setLeaveEnd(e.target.value)}
+                  className="common-input text-sm h-10"
+                />
+              </div>
+              <div className="flex gap-2">
+                <Button
+                  variant="primary"
+                  className="h-10 text-xs px-6 font-semibold !py-0"
+                  onClick={() => {
+                    setLeavePage(1);
+                    fetchLeaves(1, leaveLimit, leaveStatus, leaveStart, leaveEnd);
+                  }}
+                >
+                  Apply
+                </Button>
+                <Button
+                  variant="secondary"
+                  className="h-10 text-xs px-6 font-semibold !py-0"
+                  onClick={() => {
+                    setLeaveStatus("");
+                    setLeaveStart("");
+                    setLeaveEnd("");
+                    setLeavePage(1);
+                    fetchLeaves(1, leaveLimit, "", "", "");
+                  }}
+                >
+                  Reset
+                </Button>
+              </div>
+            </div>
+            {leaveRows.length ? (
+              <div className="bg-card rounded-xl border border-border-main overflow-hidden shadow-xs">
+                <div className="overflow-x-auto">
+                  <table className="min-w-full divide-y divide-border-main">
+                    <thead className="bg-muted-foreground/5">
+                      <tr>
+                        {["Dates", "Type", "Days", "Reason", "Status", "Reviewed"].map((column) => (
+                          <th
+                            key={column}
+                            className="px-6 py-4 text-xs font-bold text-left text-muted-foreground uppercase tracking-wider whitespace-nowrap"
+                          >
+                            {column}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border-main bg-card text-foreground">
+                      {leaveRows.map((row) => (
+                        <tr key={row.id} className="hover:bg-muted-foreground/5">
+                          <td className="table-td whitespace-nowrap">
+                            {row.startDate} → {row.endDate}
+                          </td>
+                          <td className="table-td">{leaveTypeLabel(row.leaveType)}</td>
+                          <td className="table-td">{row.days ?? "--"}</td>
+                          <td className="table-td max-w-sm">{row.reason || "--"}</td>
+                          <td className="table-td">
+                            <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ${leaveStatusClass(row.status)}`}>
+                              {leaveStatusLabel(row.status)}
+                            </span>
+                          </td>
+                          <td className="table-td">
+                            {row.reviewedBy?.fullName || formatDateTime(row.reviewedAt)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            ) : (
+              <DataNotFound show={true} />
+            )}
+            {leaveTotal > 0 && (
+              <Pagination
+                count={leaveTotal}
+                page={leavePage}
+                limit={leaveLimit}
+                onPageChange={(pageInfo) => {
+                  const nextPage = pageInfo.selected + 1;
+                  setLeavePage(nextPage);
+                  setLeaveLimit(pageInfo.limit);
+                  fetchLeaves(nextPage, pageInfo.limit, leaveStatus, leaveStart, leaveEnd);
+                }}
+              />
+            )}
+          </div>
         )}
       </div>
+      <ActivityHistory entityId={id} />
     </div>
   );
 }

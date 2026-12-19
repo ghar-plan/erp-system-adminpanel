@@ -12,6 +12,10 @@ export interface Employee {
   mobileNumber: string;
   designation: string;
   employeeType?: EmployeeType;
+  casualLeaveQuota?: number;
+  medicalLeaveQuota?: number;
+  emergencyLeaveQuota?: number;
+  halfDayLeaveQuota?: number;
   projectId?: string | null;
   project?: {
     id: string;

@@ -17,6 +17,11 @@ import { siteRoutes } from "@/utils/helpers/enums/routes.enum";
 import ActivityTimelineBadge from "@/containers/main/contracts/ActivityTimelineBadge";
 import { durationDays, formatDurationLabel } from "@/containers/main/contracts/activity-timeline";
 import { getFilePathWithBackendUrl } from "@/utils/helpers/common/http-methods";
+import {
+  DESIGN_CONTRACTS_FILTERS_KEY,
+  loadListFilters,
+  saveListFilters,
+} from "@/utils/helpers/common/list-filters-storage";
 
 interface ContractFilters {
   search: string;
@@ -33,13 +38,28 @@ export default function DesignContractsListing() {
   const [contracts, setContracts] = useState<any[]>([]);
   const [totalElements, setTotalElements] = useState(0);
 
-  const [searchVal, setSearchVal] = useState("");
-
-  const [filters, setFilters] = useState<ContractFilters>({
+  const savedFilters = loadListFilters(DESIGN_CONTRACTS_FILTERS_KEY, {
     search: "",
+    searchVal: "",
     page: 1,
     limit: 10,
   });
+  const [searchVal, setSearchVal] = useState(
+    String(savedFilters.searchVal || savedFilters.search || ""),
+  );
+
+  const [filters, setFilters] = useState<ContractFilters>({
+    search: String(savedFilters.search || ""),
+    page: Number(savedFilters.page) || 1,
+    limit: Number(savedFilters.limit) || 10,
+  });
+
+  useEffect(() => {
+    saveListFilters(DESIGN_CONTRACTS_FILTERS_KEY, {
+      ...filters,
+      searchVal,
+    });
+  }, [filters, searchVal]);
 
   const fetchContracts = (currentFilters: ContractFilters) => {
     const queryParams: any = {
@@ -53,7 +73,7 @@ export default function DesignContractsListing() {
   };
 
   useEffect(() => {
-    fetchContracts({ ...filters, page: 1 });
+    fetchContracts(filters);
   }, []);
 
   const handleApplyFilters = () => {

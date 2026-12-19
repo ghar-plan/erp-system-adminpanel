@@ -4,6 +4,11 @@ import Pagination from "@/components/particles/table/pagination";
 import DataNotFound from "@/components/particles/table/data-not-found";
 import useDesignReports from "@/containers/main/design/reports/useHooks";
 import Button from "@/components/ui/Button";
+import {
+  DESIGN_VENDOR_REPORT_FILTERS_KEY,
+  loadListFilters,
+  saveListFilters,
+} from "@/utils/helpers/common/list-filters-storage";
 
 interface VendorReportRow {
   id: string;
@@ -22,12 +27,30 @@ interface ProjectOption {
 export default function DesignVendorListReport() {
   const { getProjects, getVendorReport } = useDesignReports();
   const [projects, setProjects] = useState<ProjectOption[]>([]);
-  const [selectedProjectId, setSelectedProjectId] = useState<string>("");
+  const savedFilters = loadListFilters(DESIGN_VENDOR_REPORT_FILTERS_KEY, {
+    selectedProjectId: "",
+    page: 1,
+    limit: 10,
+  });
+  const [selectedProjectId, setSelectedProjectId] = useState<string>(
+    String(savedFilters.selectedProjectId || ""),
+  );
   const [vendors, setVendors] = useState<VendorReportRow[]>([]);
   const [total, setTotal] = useState<number>(0);
   const [totalPaymentSum, setTotalPaymentSum] = useState<number>(0);
 
-  const [filters, setFilters] = useState({ page: 1, limit: 10 });
+  const [filters, setFilters] = useState({
+    page: Number(savedFilters.page) || 1,
+    limit: Number(savedFilters.limit) || 10,
+  });
+
+  useEffect(() => {
+    saveListFilters(DESIGN_VENDOR_REPORT_FILTERS_KEY, {
+      selectedProjectId,
+      page: filters.page,
+      limit: filters.limit,
+    });
+  }, [selectedProjectId, filters.page, filters.limit]);
   const [loading, setLoading] = useState<boolean>(false);
 
   // Fetch all projects for drop-down filter

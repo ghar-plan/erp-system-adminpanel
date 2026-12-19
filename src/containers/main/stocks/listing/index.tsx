@@ -14,6 +14,11 @@ import { canAccessPurchasePrice } from "@/utils/helpers/permissions/purchase-pri
 import useStore from "@/hooks/useStore";
 import ExpiryStatusBadge from "@/components/ui/ExpiryStatusBadge";
 import { getExpiryStatus } from "@/utils/helpers/common/expiry-status";
+import {
+  STOCKS_FILTERS_KEY,
+  loadListFilters,
+  saveListFilters,
+} from "@/utils/helpers/common/list-filters-storage";
 
 interface StockFilters {
   search: string;
@@ -92,8 +97,22 @@ export default function StocksListing() {
   const canViewPurchasePrice = canAccessPurchasePrice(getUser()?.email);
   const [stocks, setStocks] = useState<Stock[]>([]);
   const [totalElements, setTotalElements] = useState(0);
-  const [searchVal, setSearchVal] = useState("");
-  const [filters, setFilters] = useState<StockFilters>(emptyFilters);
+  const savedFilters = loadListFilters(STOCKS_FILTERS_KEY, {
+    ...emptyFilters,
+    searchVal: "",
+  });
+  const [searchVal, setSearchVal] = useState(
+    String(savedFilters.searchVal || savedFilters.search || ""),
+  );
+  const [filters, setFilters] = useState<StockFilters>({
+    search: String(savedFilters.search || ""),
+    page: Number(savedFilters.page) || 1,
+    limit: Number(savedFilters.limit) || 10,
+  });
+
+  useEffect(() => {
+    saveListFilters(STOCKS_FILTERS_KEY, { ...filters, searchVal });
+  }, [filters, searchVal]);
   /** Expanded product accordion */
   const [expandedProductId, setExpandedProductId] = useState<string | null>(
     null,
@@ -121,7 +140,7 @@ export default function StocksListing() {
   };
 
   useEffect(() => {
-    fetchStocks({ ...emptyFilters, page: 1 });
+    fetchStocks(filters);
   }, []);
 
   const handleApplyFilters = () => {

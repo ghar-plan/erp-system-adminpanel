@@ -80,6 +80,34 @@ const useCommerceCashflow = () => {
     return false;
   };
 
+  const updateCashIn = async (id: string, body: any, onSuccess?: () => void) => {
+    const response = await CommerceCashflows_APIS.updateIn(id, body);
+    const { status = false, message } = response || {};
+    if (status) {
+      successToaster(message || "Cash in updated successfully");
+      onSuccess?.();
+      return true;
+    }
+    errorToaster(message || "Failed to update cash in");
+    return false;
+  };
+
+  const updateCashOut = async (
+    id: string,
+    body: any,
+    onSuccess?: () => void,
+  ) => {
+    const response = await CommerceCashflows_APIS.updateOut(id, body);
+    const { status = false, message } = response || {};
+    if (status) {
+      successToaster(message || "Cash out updated successfully");
+      onSuccess?.();
+      return true;
+    }
+    errorToaster(message || "Failed to update cash out");
+    return false;
+  };
+
   const uploadReceipt = async (file: File) => {
     const formData = new FormData();
     formData.append("files", file);
@@ -127,6 +155,8 @@ const useCommerceCashflow = () => {
     getOutstandingPurchases,
     recordCashIn,
     recordCashOut,
+    updateCashIn,
+    updateCashOut,
     uploadReceipt,
     getInById,
     getOutById,

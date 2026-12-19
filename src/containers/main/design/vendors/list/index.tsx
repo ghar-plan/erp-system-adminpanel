@@ -10,6 +10,11 @@ import { Can } from "@/components/auth/Can";
 import { usePermissions } from "@/hooks/usePermissions";
 import { PERMISSIONS } from "@/utils/helpers/permissions/permission-constants";
 import { siteRoutes } from "@/utils/helpers/enums/routes.enum";
+import {
+  DESIGN_VENDORS_FILTERS_KEY,
+  loadListFilters,
+  saveListFilters,
+} from "@/utils/helpers/common/list-filters-storage";
 
 interface VendorFilters {
   search: string;
@@ -46,8 +51,26 @@ export default function DesignVendorListing() {
     cities: [] as string[],
   });
 
-  const [searchVal, setSearchVal] = useState("");
-  const [filters, setFilters] = useState<VendorFilters>(emptyFilters);
+  const savedFilters = loadListFilters(DESIGN_VENDORS_FILTERS_KEY, {
+    ...emptyFilters,
+    searchVal: "",
+  });
+  const [searchVal, setSearchVal] = useState(
+    String(savedFilters.searchVal || savedFilters.search || ""),
+  );
+  const [filters, setFilters] = useState<VendorFilters>({
+    search: String(savedFilters.search || ""),
+    city: String(savedFilters.city || ""),
+    page: Number(savedFilters.page) || 1,
+    limit: Number(savedFilters.limit) || 10,
+  });
+
+  useEffect(() => {
+    saveListFilters(DESIGN_VENDORS_FILTERS_KEY, {
+      ...filters,
+      searchVal,
+    });
+  }, [filters, searchVal]);
 
   // Create / Edit Service Modal
   const [isServiceModalOpen, setIsServiceModalOpen] = useState(false);
@@ -70,7 +93,7 @@ export default function DesignVendorListing() {
 
   useEffect(() => {
     getVendorFilterOptions(setFilterOptions);
-    fetchVendors({ ...emptyFilters, page: 1 });
+    fetchVendors(filters);
   }, []);
 
   const handleChangeFilter = (

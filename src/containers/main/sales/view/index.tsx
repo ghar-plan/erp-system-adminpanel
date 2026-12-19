@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
+import ActivityHistory from "@/components/activity/ActivityHistory";
 import {
   Pencil,
   Package,
@@ -472,9 +473,6 @@ export default function SaleView() {
                     <th className="px-3 py-2 text-right text-xs font-bold uppercase tracking-wider text-muted-foreground">
                       Amount
                     </th>
-                    <th className="px-3 py-2 text-left text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                      Entered By
-                    </th>
                     <th className="px-3 py-2 text-right text-xs font-bold uppercase tracking-wider text-muted-foreground">
                       Actions
                     </th>
@@ -493,7 +491,6 @@ export default function SaleView() {
                       <td className="px-3 py-2 text-right font-semibold">
                         {formatMoney(row.amount)}
                       </td>
-                      <td className="px-3 py-2">{row.enteredBy || "—"}</td>
                       <td className="px-3 py-2 text-right">
                         <Link
                           to={`/commerce/cashflow/view/in/${row.id}`}
@@ -524,6 +521,7 @@ export default function SaleView() {
           </div>
         </div>
       </div>
+      <ActivityHistory entityId={id} />
 
       {/* Payment Details & Installment History — handled via Commerce Cash In
       {isResolveModalOpen ? (

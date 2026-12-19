@@ -5,6 +5,11 @@ import useDesignComments from "./useHooks";
 import { usePermissions } from "@/hooks/usePermissions";
 import { PERMISSIONS } from "@/utils/helpers/permissions/permission-constants";
 import DataNotFound from "@/components/particles/table/data-not-found";
+import {
+  DESIGN_COMMENTS_FILTERS_KEY,
+  loadListFilters,
+  saveListFilters,
+} from "@/utils/helpers/common/list-filters-storage";
 
 const PAGE_SIZE = 20;
 
@@ -36,6 +41,12 @@ export default function DesignComments() {
 
   const [projects, setProjects] = useState<ProjectOption[]>([]);
   const [projectId, setProjectId] = useState("");
+
+  useEffect(() => {
+    if (projectId) {
+      saveListFilters(DESIGN_COMMENTS_FILTERS_KEY, { projectId });
+    }
+  }, [projectId]);
   const [comments, setComments] = useState<CommentItem[]>([]);
   const [totalElements, setTotalElements] = useState(0);
   const [historyOffset, setHistoryOffset] = useState(0);
@@ -58,8 +69,16 @@ export default function DesignComments() {
       setProjects(items);
       if (requestedProjectId && items.some((item) => item.id === requestedProjectId)) {
         setProjectId(requestedProjectId);
-      } else if (items.length === 1) {
-        setProjectId(items[0].id);
+      } else {
+        const savedProjectId = String(
+          loadListFilters(DESIGN_COMMENTS_FILTERS_KEY, { projectId: "" })
+            .projectId || "",
+        );
+        if (savedProjectId && items.some((item) => item.id === savedProjectId)) {
+          setProjectId(savedProjectId);
+        } else if (items.length === 1) {
+          setProjectId(items[0].id);
+        }
       }
     });
   }, []);

@@ -27,6 +27,11 @@ import useDashboard, { ModuleAnalytics } from "./useHooks";
 import { Can } from "@/components/auth/Can";
 import Button from "@/components/ui/Button";
 import { PERMISSIONS } from "@/utils/helpers/permissions/permission-constants";
+import {
+  DASHBOARD_FILTERS_KEY,
+  loadListFilters,
+  saveListFilters,
+} from "@/utils/helpers/common/list-filters-storage";
 
 type DatePreset =
   | "current_month"
@@ -504,16 +509,75 @@ export default function Dashboard() {
     () => getPresetRange("current_month")!,
     [],
   );
+  const savedDashboard = loadListFilters(DASHBOARD_FILTERS_KEY, {
+    preset: "current_month" as DatePreset,
+    activeTab: "all" as ModuleTab,
+    draftStartDate: initialRange.startDate,
+    draftEndDate: initialRange.endDate,
+    appliedStartDate: initialRange.startDate,
+    appliedEndDate: initialRange.endDate,
+  });
+  const restoredPreset: DatePreset = [
+    "current_month",
+    "ytd",
+    "previous_month",
+    "last_one_year",
+    "custom",
+    "all",
+  ].includes(savedDashboard.preset)
+    ? savedDashboard.preset
+    : "current_month";
+  const restoredTab: ModuleTab = [
+    "all",
+    "construction",
+    "shop",
+    "design",
+  ].includes(savedDashboard.activeTab)
+    ? savedDashboard.activeTab
+    : "all";
+  const restoredRange =
+    restoredPreset === "custom" || restoredPreset === "all"
+      ? {
+          startDate: String(savedDashboard.appliedStartDate || ""),
+          endDate: String(savedDashboard.appliedEndDate || ""),
+        }
+      : getPresetRange(restoredPreset) || initialRange;
 
-  const [preset, setPreset] = useState<DatePreset>("current_month");
-  const [activeTab, setActiveTab] = useState<ModuleTab>("all");
-  const [draftStartDate, setDraftStartDate] = useState(initialRange.startDate);
-  const [draftEndDate, setDraftEndDate] = useState(initialRange.endDate);
-  const [appliedStartDate, setAppliedStartDate] = useState(
-    initialRange.startDate,
+  const [preset, setPreset] = useState<DatePreset>(restoredPreset);
+  const [activeTab, setActiveTab] = useState<ModuleTab>(restoredTab);
+  const [draftStartDate, setDraftStartDate] = useState(
+    restoredPreset === "custom"
+      ? String(savedDashboard.draftStartDate || restoredRange.startDate)
+      : restoredRange.startDate,
   );
-  const [appliedEndDate, setAppliedEndDate] = useState(initialRange.endDate);
+  const [draftEndDate, setDraftEndDate] = useState(
+    restoredPreset === "custom"
+      ? String(savedDashboard.draftEndDate || restoredRange.endDate)
+      : restoredRange.endDate,
+  );
+  const [appliedStartDate, setAppliedStartDate] = useState(
+    restoredRange.startDate,
+  );
+  const [appliedEndDate, setAppliedEndDate] = useState(restoredRange.endDate);
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
+
+  useEffect(() => {
+    saveListFilters(DASHBOARD_FILTERS_KEY, {
+      preset,
+      activeTab,
+      draftStartDate,
+      draftEndDate,
+      appliedStartDate,
+      appliedEndDate,
+    });
+  }, [
+    preset,
+    activeTab,
+    draftStartDate,
+    draftEndDate,
+    appliedStartDate,
+    appliedEndDate,
+  ]);
 
   useEffect(() => {
     handleRefresh();

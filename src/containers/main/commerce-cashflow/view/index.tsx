@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import ActivityHistory from "@/components/activity/ActivityHistory";
 import {
   ArrowDownCircle,
   ArrowUpCircle,
@@ -8,9 +9,11 @@ import {
   AlertCircle,
   Coins,
   FileText,
-  User,
   Wallet,
+  Pencil,
 } from "lucide-react";
+import { usePermissions } from "@/hooks/usePermissions";
+import { PERMISSIONS } from "@/utils/helpers/permissions/permission-constants";
 import { IoArrowBackOutline } from "react-icons/io5";
 import useCommerceCashflow from "../useHooks";
 import { siteRoutes } from "@/utils/helpers/enums/routes.enum";
@@ -61,7 +64,19 @@ export default function CommerceCashflowView() {
   const { id, type } = useParams<{ id: string; type: string }>();
   const navigate = useNavigate();
   const { getInById, getOutById } = useCommerceCashflow();
+  const { hasAnyPermission } = usePermissions();
   const isCashOut = type === "out";
+  const canEdit = isCashOut
+    ? hasAnyPermission([
+        PERMISSIONS.COMMERCE_CASH_FLOW_OUT,
+        PERMISSIONS.PURCHASES_CREATE,
+        PERMISSIONS.PURCHASES_UPDATE,
+      ])
+    : hasAnyPermission([
+        PERMISSIONS.COMMERCE_CASH_FLOW_IN,
+        PERMISSIONS.SALES_CREATE,
+        PERMISSIONS.SALES_UPDATE,
+      ]);
   const [entry, setEntry] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const installmentLabel = String(entry?.installment || "").toLowerCase();
@@ -140,6 +155,20 @@ export default function CommerceCashflowView() {
           </div>
         </div>
         <div className="inline-flex flex-wrap items-center gap-2">
+          {canEdit && entry.canEdit !== false ? (
+            <button
+              type="button"
+              onClick={() =>
+                navigate(
+                  `${siteRoutes.commerceHub}?tab=cashflow&${isCashOut ? "editOut" : "editIn"}=${entry.id}`,
+                )
+              }
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border border-primary/20 bg-primary/10 text-primary hover:bg-primary/20 cursor-pointer"
+            >
+              <Pencil size={14} />
+              Edit
+            </button>
+          ) : null}
           <span
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border ${
               isCashOut
@@ -207,12 +236,6 @@ export default function CommerceCashflowView() {
             iconClass="bg-info-bg text-info-text"
             label="Date"
             value={formatDate(entry.entryDate)}
-          />
-          <DetailItem
-            icon={<User size={18} />}
-            iconClass="bg-success-bg text-success-text"
-            label="Entered By"
-            value={entry.enteredBy}
           />
           <DetailItem
             icon={<Wallet size={18} />}
@@ -363,6 +386,7 @@ export default function CommerceCashflowView() {
           </div>
         ) : null}
       </div>
+      <ActivityHistory entityId={id} />
     </div>
   );
 }

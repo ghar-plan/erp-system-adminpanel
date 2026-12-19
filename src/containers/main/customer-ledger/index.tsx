@@ -12,6 +12,8 @@ import {
   Share2,
   Loader2,
   Package,
+  TrendingDown,
+  TrendingUp,
 } from "lucide-react";
 import PurchaseLedger from "./purchase-ledger";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -36,6 +38,12 @@ import {
   sanitizePdfFileName,
   shareLedgerPdf,
 } from "@/utils/helpers/models/ledger/ledger-pdf";
+import {
+  CUSTOMER_LEDGER_FILTERS_KEY,
+  CUSTOMER_LEDGER_TAB_KEY,
+  loadListFilters,
+  saveListFilters,
+} from "@/utils/helpers/common/list-filters-storage";
 
 interface LedgerEntry {
   id: string;
@@ -48,6 +56,8 @@ interface LedgerEntry {
   productName: string;
   particulars?: string;
   quantity: number;
+  rate?: number | null;
+  lineTotal?: number | null;
   cashOut?: number;
   cashIn?: number;
   amount: number;
@@ -65,6 +75,7 @@ interface LedgerSummary {
   totalAmount: number;
   totalPayment: number;
   totalBalance: number;
+  grossProfit: number;
 }
 
 interface LedgerCustomerType {
@@ -83,7 +94,14 @@ export default function CustomerLedger() {
   const canPurchases =
     hasPermission(PERMISSIONS.LEDGER_PURCHASES) ||
     hasPermission(PERMISSIONS.PURCHASES_READ);
-  const requestedTab = searchParams.get("tab") === "purchases" ? "purchases" : "sales";
+  const savedLedgerTab = loadListFilters(CUSTOMER_LEDGER_TAB_KEY, {
+    tab: "sales" as "sales" | "purchases",
+  }).tab;
+  const requestedTab =
+    searchParams.get("tab") === "purchases" ||
+    (!searchParams.get("tab") && savedLedgerTab === "purchases")
+      ? "purchases"
+      : "sales";
   const tab =
     requestedTab === "purchases" && canPurchases
       ? "purchases"
@@ -92,6 +110,7 @@ export default function CustomerLedger() {
         : "purchases";
 
   const setTab = (next: "sales" | "purchases") => {
+    saveListFilters(CUSTOMER_LEDGER_TAB_KEY, { tab: next });
     const params = new URLSearchParams(searchParams);
     params.set("tab", next);
     if (next === "sales") params.delete("supplierName");
@@ -99,25 +118,65 @@ export default function CustomerLedger() {
     setSearchParams(params, { replace: true });
   };
   const [customerTypes, setCustomerTypes] = useState<CustomerType[]>([]);
+  const savedLedger = loadListFilters(CUSTOMER_LEDGER_FILTERS_KEY, {
+    customerTypeId: "",
+    startDate: "",
+    endDate: "",
+    sourcePayment: "",
+    page: 1,
+    limit: 25,
+  });
+  const urlCustomerTypeId = searchParams.get("customerTypeId") || "";
+  const urlSourcePayment = searchParams.get("sourcePayment") || "";
+  const initialCustomerTypeId =
+    urlCustomerTypeId || String(savedLedger.customerTypeId || "");
+  const initialSourcePayment =
+    urlSourcePayment || String(savedLedger.sourcePayment || "");
   // Draft = form values. Applied = last API query (title/summary follow applied only).
   const [draftCustomerTypeId, setDraftCustomerTypeId] = useState(
-    searchParams.get("customerTypeId") || "",
+    initialCustomerTypeId,
   );
-  const [draftStartDate, setDraftStartDate] = useState("");
-  const [draftEndDate, setDraftEndDate] = useState("");
+  const [draftStartDate, setDraftStartDate] = useState(
+    String(savedLedger.startDate || ""),
+  );
+  const [draftEndDate, setDraftEndDate] = useState(
+    String(savedLedger.endDate || ""),
+  );
   const [draftSourcePayment, setDraftSourcePayment] = useState(
-    searchParams.get("sourcePayment") || "",
+    initialSourcePayment,
   );
   const [appliedCustomerTypeId, setAppliedCustomerTypeId] = useState(
-    searchParams.get("customerTypeId") || "",
+    initialCustomerTypeId,
   );
-  const [appliedStartDate, setAppliedStartDate] = useState("");
-  const [appliedEndDate, setAppliedEndDate] = useState("");
+  const [appliedStartDate, setAppliedStartDate] = useState(
+    String(savedLedger.startDate || ""),
+  );
+  const [appliedEndDate, setAppliedEndDate] = useState(
+    String(savedLedger.endDate || ""),
+  );
   const [appliedSourcePayment, setAppliedSourcePayment] = useState(
-    searchParams.get("sourcePayment") || "",
+    initialSourcePayment,
   );
-  const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(25);
+  const [page, setPage] = useState(Number(savedLedger.page) || 1);
+  const [limit, setLimit] = useState(Number(savedLedger.limit) || 25);
+
+  useEffect(() => {
+    saveListFilters(CUSTOMER_LEDGER_FILTERS_KEY, {
+      customerTypeId: appliedCustomerTypeId,
+      startDate: appliedStartDate,
+      endDate: appliedEndDate,
+      sourcePayment: appliedSourcePayment,
+      page,
+      limit,
+    });
+  }, [
+    appliedCustomerTypeId,
+    appliedStartDate,
+    appliedEndDate,
+    appliedSourcePayment,
+    page,
+    limit,
+  ]);
   const [totalElements, setTotalElements] = useState(0);
   const [entries, setEntries] = useState<LedgerEntry[]>([]);
   const [summary, setSummary] = useState<LedgerSummary>({
@@ -125,6 +184,7 @@ export default function CustomerLedger() {
     totalAmount: 0,
     totalPayment: 0,
     totalBalance: 0,
+    grossProfit: 0,
   });
   const [ledgerCustomerType, setLedgerCustomerType] =
     useState<LedgerCustomerType | null>(null);
@@ -162,6 +222,7 @@ export default function CustomerLedger() {
             totalAmount: 0,
             totalPayment: 0,
             totalBalance: 0,
+            grossProfit: 0,
           },
         );
         setLedgerCustomerType(response.data.customerType || null);
@@ -187,13 +248,34 @@ export default function CustomerLedger() {
 
         const fromUrl = searchParams.get("customerTypeId");
         const sourceFromUrl = searchParams.get("sourcePayment") || "";
+        const saved = loadListFilters(CUSTOMER_LEDGER_FILTERS_KEY, {
+          customerTypeId: "",
+          startDate: "",
+          endDate: "",
+          sourcePayment: "",
+          page: 1,
+          limit: 25,
+        });
+        const preferredTypeId = fromUrl || String(saved.customerTypeId || "");
         const urlMatch =
-          fromUrl && list.some((ct) => ct.id === fromUrl) ? fromUrl : "";
+          preferredTypeId && list.some((ct) => ct.id === preferredTypeId)
+            ? preferredTypeId
+            : "";
+        const nextSource =
+          sourceFromUrl || String(saved.sourcePayment || "");
+        const nextStart = String(saved.startDate || "");
+        const nextEnd = String(saved.endDate || "");
+        const nextPage = fromUrl || sourceFromUrl ? 1 : Number(saved.page) || 1;
+        const nextLimit = Number(saved.limit) || limit;
         setDraftCustomerTypeId(urlMatch);
-        setDraftSourcePayment(sourceFromUrl);
+        setDraftSourcePayment(nextSource);
+        setDraftStartDate(nextStart);
+        setDraftEndDate(nextEnd);
         setAppliedCustomerTypeId(urlMatch);
-        setAppliedSourcePayment(sourceFromUrl);
-        fetchLedger(1, limit, urlMatch, "", "", sourceFromUrl);
+        setAppliedSourcePayment(nextSource);
+        setAppliedStartDate(nextStart);
+        setAppliedEndDate(nextEnd);
+        fetchLedger(nextPage, nextLimit, urlMatch, nextStart, nextEnd, nextSource);
       }
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -204,6 +286,9 @@ export default function CustomerLedger() {
     if (searchParams.get("tab") === "purchases") return;
     const fromUrl = searchParams.get("customerTypeId") || "";
     const sourceFromUrl = searchParams.get("sourcePayment") || "";
+    if (!fromUrl && !sourceFromUrl) {
+      return;
+    }
     if (
       fromUrl === appliedCustomerTypeId &&
       sourceFromUrl === appliedSourcePayment
@@ -549,13 +634,26 @@ export default function CustomerLedger() {
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <div className="bg-card border border-border-main p-4 rounded-xl shadow-xs">
               <div className="flex items-center gap-2 text-muted-foreground mb-2">
-                <ShoppingCart size={16} />
+                {Number(summary.grossProfit || 0) < 0 ? (
+                  <TrendingDown size={16} />
+                ) : (
+                  <TrendingUp size={16} />
+                )}
                 <span className="text-[10px] font-bold uppercase tracking-wider">
-                  Entries
+                  {Number(summary.grossProfit || 0) < 0 ? "Gross Loss" : "Gross Profit"}
                 </span>
               </div>
-              <p className="text-2xl font-bold text-foreground">
-                {summary.totalEntries}
+              <p
+                className={`text-2xl font-bold ${
+                  Number(summary.grossProfit || 0) < 0
+                    ? "text-red-600"
+                    : "text-success-text"
+                }`}
+              >
+                {formatMoney(Math.abs(Number(summary.grossProfit || 0)))}
+              </p>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                (Selling − Purchase cost) × Qty
               </p>
             </div>
             <div className="bg-card border border-border-main p-4 rounded-xl shadow-xs">
@@ -607,10 +705,16 @@ export default function CustomerLedger() {
                           Particulars
                         </th>
                         <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider whitespace-nowrap text-right">
-                          Material Supplied
+                          <span className="block">Material Supplied</span>
+                          <span className="block text-[10px] font-medium normal-case tracking-normal">
+                            Sale amount
+                          </span>
                         </th>
                         <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider whitespace-nowrap text-right">
-                          Cash In (Paid)
+                          <span className="block">Cash In (Paid)</span>
+                          <span className="block text-[10px] font-medium normal-case tracking-normal">
+                            Payment received
+                          </span>
                         </th>
                         <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider whitespace-nowrap text-right">
                           Running Balance
@@ -644,11 +748,24 @@ export default function CustomerLedger() {
                                   </span>
                                 ) : null}
                                 <span className="font-medium text-foreground">
-                                  {entry.particulars ||
-                                    entry.productName ||
-                                    "--"}
+                                  {entry.entryType === "SALE"
+                                    ? entry.productName || entry.particulars || "--"
+                                    : entry.particulars ||
+                                      entry.productName ||
+                                      "--"}
                                 </span>
                               </div>
+                              {entry.entryType === "SALE" && entry.rate != null ? (
+                                <p className="text-xs text-muted-foreground mt-0.5">
+                                  Qty {Number(entry.quantity || 0)} × Selling Price{" "}
+                                  {formatMoney(entry.rate)}
+                                </p>
+                              ) : null}
+                              {entry.remarks ? (
+                                <p className="text-xs text-muted-foreground mt-0.5">
+                                  {entry.remarks}
+                                </p>
+                              ) : null}
                               {entry.telephone ? (
                                 <p className="text-xs text-muted-foreground mt-0.5">
                                   {entry.telephone}

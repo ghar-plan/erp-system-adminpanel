@@ -13,6 +13,11 @@ import useStore from "@/hooks/useStore";
 import useRoles, { isSystemRole } from "../../roles/useHooks";
 import useUsers from "../useHooks";
 import type { RbacRole } from "../../roles/types";
+import {
+  USERS_FILTERS_KEY,
+  loadListFilters,
+  saveListFilters,
+} from "@/utils/helpers/common/list-filters-storage";
 
 export default function UsersListing() {
   const { getUser } = useStore();
@@ -26,17 +31,46 @@ export default function UsersListing() {
   const [list, setList] = useState<any[]>([]);
   const [roles, setRoles] = useState<RbacRole[]>([]);
   const [totalElements, setTotalElements] = useState(0);
-  const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(10);
+  const savedFilters = loadListFilters(USERS_FILTERS_KEY, {
+    page: 1,
+    limit: 10,
+    searchVal: "",
+    search: "",
+    statusVal: "",
+    status: "",
+    roleVal: "",
+    roleId: "",
+  });
+  const [page, setPage] = useState(Number(savedFilters.page) || 1);
+  const [limit, setLimit] = useState(Number(savedFilters.limit) || 10);
   const [viewing, setViewing] = useState<any | null>(null);
   const [selectedRoleIds, setSelectedRoleIds] = useState<string[]>([]);
   const [savingRoles, setSavingRoles] = useState(false);
-  const [searchVal, setSearchVal] = useState("");
-  const [search, setSearch] = useState("");
-  const [statusVal, setStatusVal] = useState("");
-  const [status, setStatus] = useState("");
-  const [roleVal, setRoleVal] = useState("");
-  const [roleId, setRoleId] = useState("");
+  const [searchVal, setSearchVal] = useState(
+    String(savedFilters.searchVal || savedFilters.search || ""),
+  );
+  const [search, setSearch] = useState(String(savedFilters.search || ""));
+  const [statusVal, setStatusVal] = useState(
+    String(savedFilters.statusVal || savedFilters.status || ""),
+  );
+  const [status, setStatus] = useState(String(savedFilters.status || ""));
+  const [roleVal, setRoleVal] = useState(
+    String(savedFilters.roleVal || savedFilters.roleId || ""),
+  );
+  const [roleId, setRoleId] = useState(String(savedFilters.roleId || ""));
+
+  useEffect(() => {
+    saveListFilters(USERS_FILTERS_KEY, {
+      page,
+      limit,
+      searchVal,
+      search,
+      statusVal,
+      status,
+      roleVal,
+      roleId,
+    });
+  }, [page, limit, searchVal, search, statusVal, status, roleVal, roleId]);
 
   const fetchUsers = (
     nextPage = page,
@@ -57,7 +91,7 @@ export default function UsersListing() {
   };
 
   useEffect(() => {
-    fetchUsers(1, limit, search, status, roleId);
+    fetchUsers(page, limit, search, status, roleId);
     getRolesList(setRoles, { limit: 100, offset: 0 }, () => undefined);
   }, []);
 

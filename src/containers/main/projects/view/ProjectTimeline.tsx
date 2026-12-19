@@ -427,7 +427,7 @@ export default function ProjectTimeline({
         {isCostPlus && marginProfit !== null ? (
           <div className="rounded-xl border border-border-main bg-panel-bg p-4">
             <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-              Margin Profit
+              Over heads Margin
             </p>
             <p className="text-lg font-bold text-primary mt-1">{formatMoney(marginProfit)}</p>
             <p className="text-xs text-muted-foreground mt-0.5">
@@ -564,8 +564,7 @@ export default function ProjectTimeline({
                             </span>
                           </div>
                           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                            <Field label="Installment" value={event.data.installment} />
-                            <Field label="Entered By" value={event.data.enteredBy} />
+                            <Field label="Description" value={event.data.installment} />
                             <Field label="Source of Payment" value={event.data.paymentSource} />
                             <Field label="Cheque No" value={event.data.chequeNo} />
                             <Field label="Transaction ID" value={event.data.transactionId} />
@@ -639,7 +638,6 @@ export default function ProjectTimeline({
                               }
                             />
                             <Field label="Price (Per Item)" value={formatMoney(unitPrice)} />
-                            <Field label="Entered By" value={event.data.enteredBy} />
                             <Field label="Source of Payment" value={event.data.paymentSource} />
                             <Field label="Cheque No" value={event.data.chequeNo} />
                             <Field label="Transaction ID" value={event.data.transactionId} />

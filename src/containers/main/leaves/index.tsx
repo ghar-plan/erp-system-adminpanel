@@ -9,8 +9,22 @@ import Button from "@/components/ui/Button";
 import { Can, CanAny } from "@/components/auth/Can";
 import { usePermissions } from "@/hooks/usePermissions";
 import { PERMISSIONS } from "@/utils/helpers/permissions/permission-constants";
-import type { LeaveRequest, LeaveStatus } from "@/utils/helpers/models/leaves/leave.dto";
+import type {
+  LeaveQuotaSummary,
+  LeaveRequest,
+  LeaveStatus,
+  LeaveType,
+} from "@/utils/helpers/models/leaves/leave.dto";
+import {
+  LEAVE_TYPE_OPTIONS,
+  leaveTypeLabel,
+} from "@/utils/helpers/models/leaves/leave.dto";
 import type { Employee } from "@/utils/helpers/models/employees/employee.dto";
+import {
+  LEAVES_FILTERS_KEY,
+  loadListFilters,
+  saveListFilters,
+} from "@/utils/helpers/common/list-filters-storage";
 
 function statusLabel(status?: string) {
   return status ? status.charAt(0).toUpperCase() + status.slice(1) : "--";
@@ -38,6 +52,7 @@ function formatDateTime(value?: string | null) {
 type LeaveForm = {
   startDate: string;
   endDate: string;
+  leaveType: LeaveType;
   reason: string;
 };
 
@@ -46,36 +61,79 @@ export default function LeavesPage() {
   const canManage = hasPermission(PERMISSIONS.LEAVE_READ_ALL);
   const canApprove = hasPermission(PERMISSIONS.LEAVE_APPROVE);
   const canReject = hasPermission(PERMISSIONS.LEAVE_REJECT);
-  const { applyLeave, getMyLeaves, getAllLeaves, approveLeave, rejectLeave, cancelLeave } =
+  const { applyLeave, getMyLeaves, getMyQuota, getAllLeaves, approveLeave, rejectLeave, cancelLeave } =
     useLeaves();
   const { getAllEmployees } = useEmployees();
 
+  const savedFilters = loadListFilters(LEAVES_FILTERS_KEY, {
+    myPage: 1,
+    myLimit: 10,
+    employeeId: "",
+    leaveStatus: "",
+    startDate: "",
+    endDate: "",
+    allPage: 1,
+    allLimit: 10,
+  });
   const [myRows, setMyRows] = useState<LeaveRequest[]>([]);
   const [myTotal, setMyTotal] = useState(0);
-  const [myPage, setMyPage] = useState(1);
-  const [myLimit, setMyLimit] = useState(10);
+  const [myPage, setMyPage] = useState(Number(savedFilters.myPage) || 1);
+  const [myLimit, setMyLimit] = useState(Number(savedFilters.myLimit) || 10);
 
   const [allRows, setAllRows] = useState<LeaveRequest[]>([]);
   const [allTotal, setAllTotal] = useState(0);
   const [employees, setEmployees] = useState<Employee[]>([]);
-  const [employeeId, setEmployeeId] = useState("");
-  const [leaveStatus, setLeaveStatus] = useState("");
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
-  const [allPage, setAllPage] = useState(1);
-  const [allLimit, setAllLimit] = useState(10);
+  const [employeeId, setEmployeeId] = useState(
+    String(savedFilters.employeeId || ""),
+  );
+  const [leaveStatus, setLeaveStatus] = useState(
+    String(savedFilters.leaveStatus || ""),
+  );
+  const [startDate, setStartDate] = useState(
+    String(savedFilters.startDate || ""),
+  );
+  const [endDate, setEndDate] = useState(String(savedFilters.endDate || ""));
+  const [allPage, setAllPage] = useState(Number(savedFilters.allPage) || 1);
+  const [allLimit, setAllLimit] = useState(Number(savedFilters.allLimit) || 10);
+
+  useEffect(() => {
+    saveListFilters(LEAVES_FILTERS_KEY, {
+      myPage,
+      myLimit,
+      employeeId,
+      leaveStatus,
+      startDate,
+      endDate,
+      allPage,
+      allLimit,
+    });
+  }, [
+    myPage,
+    myLimit,
+    employeeId,
+    leaveStatus,
+    startDate,
+    endDate,
+    allPage,
+    allLimit,
+  ]);
   const [viewingLeave, setViewingLeave] = useState<LeaveRequest | null>(null);
   const [reviewNote, setReviewNote] = useState("");
   const [reviewingAction, setReviewingAction] = useState<"approve" | "reject" | null>(null);
+  const [leaveQuota, setLeaveQuota] = useState<LeaveQuotaSummary | null>(null);
 
   const {
     register,
     handleSubmit,
     reset,
+    watch,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<LeaveForm>({
-    defaultValues: { startDate: "", endDate: "", reason: "" },
+    defaultValues: { startDate: "", endDate: "", leaveType: "casual", reason: "" },
   });
+  const selectedLeaveType = watch("leaveType");
+  const selectedStartDate = watch("startDate");
 
   const refreshMine = (page = myPage, limit = myLimit) => {
     getMyLeaves(setMyRows, { limit, offset: (page - 1) * limit }, setMyTotal);
@@ -98,22 +156,33 @@ export default function LeavesPage() {
   };
 
   useEffect(() => {
-    if (!isSuperAdmin) refreshMine(1, myLimit);
+    if (!isSuperAdmin) {
+      refreshMine(myPage, myLimit);
+      getMyQuota(setLeaveQuota);
+    }
     if (canManage || canApprove || canReject) {
       getAllEmployees(setEmployees);
-      fetchAll(1, allLimit, "", "", "", "");
+      fetchAll(allPage, allLimit, employeeId, leaveStatus, startDate, endDate);
     }
   }, []);
+
+  useEffect(() => {
+    if (selectedLeaveType === "half_day" && selectedStartDate) {
+      setValue("endDate", selectedStartDate);
+    }
+  }, [selectedLeaveType, selectedStartDate, setValue]);
 
   const onApply = async (form: LeaveForm) => {
     const created = await applyLeave({
       startDate: form.startDate,
-      endDate: form.endDate,
+      endDate: form.leaveType === "half_day" ? form.startDate : form.endDate,
+      leaveType: form.leaveType,
       reason: form.reason.trim(),
     });
     if (created) {
-      reset();
+      reset({ startDate: "", endDate: "", leaveType: "casual", reason: "" });
       refreshMine(1, myLimit);
+      getMyQuota(setLeaveQuota);
       setMyPage(1);
     }
   };
@@ -141,6 +210,7 @@ export default function LeavesPage() {
     if (ok) {
       closeLeaveView();
       fetchAll();
+      if (!isSuperAdmin) getMyQuota(setLeaveQuota);
     }
   };
 
@@ -155,10 +225,42 @@ export default function LeavesPage() {
         </p>
       </div>
 
+      {!isSuperAdmin && leaveQuota ? (
+        <div className="grid gap-4 md:grid-cols-4">
+          {[
+            { label: "Casual", bucket: leaveQuota.casual },
+            { label: "Medical", bucket: leaveQuota.medical },
+            { label: "Emergency", bucket: leaveQuota.emergency },
+            { label: "Half day", bucket: leaveQuota.halfDay },
+          ].map((item) => (
+            <div key={item.label} className="bg-card rounded-xl border border-border-main p-4">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{item.label}</p>
+              <p className="mt-1 text-lg font-bold text-foreground">{item.bucket.remaining} remaining</p>
+              <p className="text-xs text-muted-foreground">
+                Used {item.bucket.used} of {item.bucket.quota}
+              </p>
+            </div>
+          ))}
+        </div>
+      ) : null}
+
       {!isSuperAdmin ? (
       <Can permission={PERMISSIONS.LEAVE_CREATE}>
         <form onSubmit={handleSubmit(onApply)} className="bg-card rounded-xl border border-border-main p-6 space-y-4">
           <h2 className="text-lg font-semibold text-foreground">Apply for leave</h2>
+          <div>
+            <label className="mb-2 block ui-form-label">Leave type <span className="text-red-500">*</span></label>
+            <select className="common-input" {...register("leaveType", { required: "Leave type is required" })}>
+              {LEAVE_TYPE_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>{option.label}</option>
+              ))}
+            </select>
+            {selectedLeaveType === "half_day" ? (
+              <p className="mt-1.5 text-xs text-muted-foreground">
+                Half day leave uses one date and counts as 0.5 day. You can still mark attendance for the other half of the day.
+              </p>
+            ) : null}
+          </div>
           <div className="grid gap-4 md:grid-cols-2">
             <div>
               <label className="mb-2 block ui-form-label">Start date <span className="text-red-500">*</span></label>
@@ -167,7 +269,12 @@ export default function LeavesPage() {
             </div>
             <div>
               <label className="mb-2 block ui-form-label">End date <span className="text-red-500">*</span></label>
-              <input type="date" className="common-input" {...register("endDate", { required: "End date is required" })} />
+              <input
+                type="date"
+                className="common-input"
+                disabled={selectedLeaveType === "half_day"}
+                {...register("endDate", { required: "End date is required" })}
+              />
               {errors.endDate && <p className="mt-1.5 text-xs text-red-500 font-semibold">{errors.endDate.message}</p>}
             </div>
           </div>
@@ -205,7 +312,10 @@ export default function LeavesPage() {
               canCancel
               onView={openLeaveView}
               onCancel={async (id) => {
-                if (await cancelLeave(id)) refreshMine();
+                if (await cancelLeave(id)) {
+                  refreshMine();
+                  getMyQuota(setLeaveQuota);
+                }
               }}
             />
           ) : (
@@ -332,6 +442,14 @@ export default function LeavesPage() {
                   <p className="mt-1 text-sm font-medium text-foreground">{formatDate(viewingLeave.endDate)}</p>
                 </div>
                 <div>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Leave type</p>
+                  <p className="mt-1 text-sm font-medium text-foreground">{leaveTypeLabel(viewingLeave.leaveType)}</p>
+                </div>
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Days</p>
+                  <p className="mt-1 text-sm font-medium text-foreground">{viewingLeave.days ?? "--"}</p>
+                </div>
+                <div>
                   <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Status</p>
                   <p className="mt-1">
                     <span className={`px-2.5 py-1 text-xs font-bold rounded-md ${statusClass(viewingLeave.status)}`}>
@@ -443,7 +561,7 @@ function LeaveTable({
         <table className="min-w-full divide-y divide-border-main">
           <thead className="bg-muted-foreground/5">
             <tr>
-              {["Sr No.", ...(showEmployee ? ["Employee"] : []), "Start", "End", "Reason", "Status", "Note", "Actions"].map((col) => (
+              {["Sr No.", ...(showEmployee ? ["Employee"] : []), "Type", "Start", "End", "Days", "Reason", "Status", "Note", "Actions"].map((col) => (
                 <th key={col} className="px-6 py-4 text-xs font-bold text-left text-muted-foreground uppercase tracking-wider whitespace-nowrap">
                   {col}
                 </th>
@@ -455,8 +573,10 @@ function LeaveTable({
               <tr key={row.id} className="hover:bg-muted-foreground/5">
                 <td className="table-td">{(page - 1) * limit + index + 1}</td>
                 {showEmployee ? <td className="table-td font-semibold">{row.employee?.name || "--"}</td> : null}
+                <td className="table-td">{leaveTypeLabel(row.leaveType)}</td>
                 <td className="table-td">{String(row.startDate).slice(0, 10)}</td>
                 <td className="table-td">{String(row.endDate).slice(0, 10)}</td>
+                <td className="table-td">{row.days ?? "--"}</td>
                 <td className="table-td max-w-xs truncate" title={row.reason}>{row.reason}</td>
                 <td className="table-td">
                   <span className={`px-2.5 py-1 text-xs font-bold rounded-md ${statusClass(row.status)}`}>

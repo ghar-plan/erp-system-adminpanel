@@ -18,6 +18,12 @@ import { Can } from "@/components/auth/Can";
 import { usePermissions } from "@/hooks/usePermissions";
 import { PERMISSIONS } from "@/utils/helpers/permissions/permission-constants";
 import { siteRoutes } from "@/utils/helpers/enums/routes.enum";
+import {
+  FIXED_COSTS_FILTERS_KEY,
+  hasUrlFilterParams,
+  loadListFilters,
+  saveListFilters,
+} from "@/utils/helpers/common/list-filters-storage";
 
 interface FixedCostFilters {
   search: string;
@@ -39,6 +45,40 @@ const emptyFilters: FixedCostFilters = {
   limit: 10,
 };
 
+const FIXED_COST_URL_KEYS = ["startDate", "endDate", "search", "category", "paymentType"];
+
+const resolveFixedCostState = (searchParams: URLSearchParams) => {
+  const saved = loadListFilters(FIXED_COSTS_FILTERS_KEY, {
+    ...emptyFilters,
+    searchVal: "",
+  });
+  if (hasUrlFilterParams(searchParams, FIXED_COST_URL_KEYS)) {
+    const search = searchParams.get("search") || String(saved.search || "");
+    return {
+      filters: {
+        ...emptyFilters,
+        startDate: searchParams.get("startDate") || "",
+        endDate: searchParams.get("endDate") || "",
+        category: searchParams.get("category") || "",
+        paymentType: searchParams.get("paymentType") || "",
+        search,
+        page: 1,
+        limit: Number(saved.limit) || 10,
+      },
+      searchVal: search,
+    };
+  }
+  return {
+    filters: {
+      ...emptyFilters,
+      ...saved,
+      page: Number(saved.page) || 1,
+      limit: Number(saved.limit) || 10,
+    },
+    searchVal: String(saved.searchVal || saved.search || ""),
+  };
+};
+
 export default function FixedCostsListing() {
   const [searchParams] = useSearchParams();
   const { hasPermission } = usePermissions();
@@ -51,12 +91,15 @@ export default function FixedCostsListing() {
   const [fixedCosts, setFixedCosts] = useState<FixedCost[]>([]);
   const [totalElements, setTotalElements] = useState(0);
 
-  const [searchVal, setSearchVal] = useState("");
-  const [filters, setFilters] = useState<FixedCostFilters>({
-    ...emptyFilters,
-    startDate: searchParams.get("startDate") || "",
-    endDate: searchParams.get("endDate") || "",
-  });
+  const initialFixedCostState = resolveFixedCostState(searchParams);
+  const [searchVal, setSearchVal] = useState(initialFixedCostState.searchVal);
+  const [filters, setFilters] = useState<FixedCostFilters>(
+    initialFixedCostState.filters,
+  );
+
+  useEffect(() => {
+    saveListFilters(FIXED_COSTS_FILTERS_KEY, { ...filters, searchVal });
+  }, [filters, searchVal]);
 
   const fetchFixedCosts = (currentFilters: FixedCostFilters) => {
     const queryParams: any = {
@@ -74,14 +117,10 @@ export default function FixedCostsListing() {
   };
 
   useEffect(() => {
-    const initial = {
-      ...emptyFilters,
-      startDate: searchParams.get("startDate") || "",
-      endDate: searchParams.get("endDate") || "",
-      page: 1,
-    };
-    setFilters(initial);
-    fetchFixedCosts(initial);
+    const initial = resolveFixedCostState(searchParams);
+    setFilters(initial.filters);
+    setSearchVal(initial.searchVal);
+    fetchFixedCosts(initial.filters);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
 

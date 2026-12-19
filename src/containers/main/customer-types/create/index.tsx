@@ -22,7 +22,10 @@ import {
   CustomerTypeProductPrice,
   CustomerType,
 } from "@/utils/helpers/models/customer-types/customer-type.dto";
-import { errorToaster } from "@/utils/helpers/common/alert-service";
+import {
+  confirmationPopup,
+  errorToaster,
+} from "@/utils/helpers/common/alert-service";
 import {
   ProductSku,
   groupSkusByProduct,
@@ -204,6 +207,8 @@ export default function CustomerTypeCreate() {
   const [productSearch, setProductSearch] = useState("");
   const [loadingProducts, setLoadingProducts] = useState(false);
   const [savingPrices, setSavingPrices] = useState(false);
+  const [copyingPrices, setCopyingPrices] = useState(false);
+  const [copyFromCustomerTypeId, setCopyFromCustomerTypeId] = useState("");
   const [expandedProducts, setExpandedProducts] = useState<
     Record<string, boolean>
   >({});
@@ -249,32 +254,40 @@ export default function CustomerTypeCreate() {
     );
   };
 
+  const applySavedPrices = (data: CustomerTypeProductPrice[], replace = false) => {
+    setRates((prev) => {
+      const next = replace ? {} : { ...prev };
+      data.forEach((price) => {
+        next[skuMapKey(price.productId, price.variantId)] = String(price.rate);
+      });
+      return next;
+    });
+    setSkuInfo((prev) => {
+      const next = { ...prev };
+      data.forEach((price) => {
+        const key = skuMapKey(price.productId, price.variantId);
+        next[key] = {
+          productId: String(price.productId),
+          productName: price.productName,
+          variantId: price.variantId ? String(price.variantId) : "",
+          variantName: price.variantName ?? null,
+        };
+      });
+      return next;
+    });
+  };
+
+  const reloadSavedPrices = (replace = false) => {
+    if (!id) return;
+    getAllPrices(id, (data: CustomerTypeProductPrice[]) => {
+      applySavedPrices(data, replace);
+    });
+  };
+
   // Load existing configured prices once, to seed the rates map.
   useEffect(() => {
     if (!isEditMode || !id) return;
-    getAllPrices(id, (data: CustomerTypeProductPrice[]) => {
-      setRates((prev) => {
-        const next = { ...prev };
-        data.forEach((price) => {
-          next[skuMapKey(price.productId, price.variantId)] = String(price.rate);
-        });
-        return next;
-      });
-      setSkuInfo((prev) => {
-        const next = { ...prev };
-        data.forEach((price) => {
-          const key = skuMapKey(price.productId, price.variantId);
-          if (next[key]) return;
-          next[key] = {
-            productId: String(price.productId),
-            productName: price.productName,
-            variantId: price.variantId ? String(price.variantId) : "",
-            variantName: price.variantName ?? null,
-          };
-        });
-        return next;
-      });
-    });
+    reloadSavedPrices(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, isEditMode]);
 
@@ -344,6 +357,33 @@ export default function CustomerTypeCreate() {
     setSavingPrices(false);
     if (response?.status) {
       navigate("/customer-types");
+    }
+  };
+
+  const handleCopyPrices = async () => {
+    if (!id) return;
+    if (!copyFromCustomerTypeId) {
+      errorToaster("Select a customer type or pickup point to copy rates from");
+      return;
+    }
+    const source = existingCustomerTypes.find(
+      (ct) => ct.id === copyFromCustomerTypeId,
+    );
+    const confirmed = await confirmationPopup(
+      "Copy product rates",
+      `All rates from ${source?.name || "the selected customer"} will replace the rates on this ${
+        isPickupPoint ? "pickup point" : "customer type"
+      }.`,
+    );
+    if (!confirmed.isConfirmed) return;
+
+    setCopyingPrices(true);
+    const response = await updateCustomerType(id, {
+      clonePricesFromCustomerTypeId: copyFromCustomerTypeId,
+    });
+    setCopyingPrices(false);
+    if (response?.status) {
+      reloadSavedPrices(true);
     }
   };
 
@@ -621,6 +661,61 @@ export default function CustomerTypeCreate() {
                 className="common-input pl-10 pr-4 text-sm h-10 w-full"
               />
             </div>
+          </div>
+
+          <div className="bg-muted-foreground/5 border border-border-main p-4 rounded-xl space-y-2">
+            <label className="block ui-form-label">
+              Copy product prices from
+            </label>
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+              <select
+                className="common-input bg-card cursor-pointer flex-1 min-w-0"
+                value={copyFromCustomerTypeId}
+                onChange={(e) => setCopyFromCustomerTypeId(e.target.value)}
+              >
+                <option value="">Select customer type or pickup point</option>
+                {[...existingCustomerTypes]
+                  .filter((ct) => ct.id !== id)
+                  .sort((a, b) =>
+                    String(a.name || "").localeCompare(String(b.name || "")),
+                  )
+                  .map((ct) => (
+                    <option key={ct.id} value={ct.id}>
+                      {ct.name}
+                      {ct.category
+                        ? ` - ${
+                            ct.category === CustomerTypeCategory.WALK_IN
+                              ? "Walk-in"
+                              : ct.category === CustomerTypeCategory.PICKUP_POINT
+                                ? "Pickup"
+                                : ct.category ===
+                                    CustomerTypeCategory.GP_CONSTRUCTION
+                                  ? "GP Construction"
+                                  : "Customer"
+                          }`
+                        : ""}
+                    </option>
+                  ))}
+              </select>
+              <Button
+                variant="secondary"
+                onClick={handleCopyPrices}
+                disabled={copyingPrices || !copyFromCustomerTypeId}
+                className="h-[42px] px-5 text-sm font-semibold shrink-0 w-full sm:w-auto !py-0 gap-2"
+              >
+                {copyingPrices ? (
+                  <Loader2 className="animate-spin" size={16} />
+                ) : (
+                  <DollarSign size={16} />
+                )}
+                Copy rates
+              </Button>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Copies every rate from the selected customer or pickup point
+              onto this record. You can still change individual rates after
+              that.
+            </p>
           </div>
 
           <div className="bg-card rounded-xl border border-border-main overflow-hidden shadow-xs">

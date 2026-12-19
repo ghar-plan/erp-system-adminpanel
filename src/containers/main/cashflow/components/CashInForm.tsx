@@ -9,21 +9,6 @@ import { TransactionStatus } from "@/utils/helpers/models/cashflow/cashflow.dto"
 import { useAppSelector } from "@/store/hooks";
 import { getLoggedInUserDisplayName } from "@/utils/helpers/common/logged-in-user";
 
-// SELECT INSTALLMENT UI is commented out — restore with the select field below
-// const INSTALLMENT_OPTIONS = [
-//   "1st Installment",
-//   "2nd Installment",
-//   "3rd Installment",
-//   "4th Installment",
-//   "5th Installment",
-//   "6th Installment",
-//   "7th Installment",
-//   "8th Installment",
-//   "9th Installment",
-//   "10th Installment",
-//   "Final Payment",
-// ];
-
 interface CashInFormInputs {
   projectId: string;
   installment: string;
@@ -74,13 +59,6 @@ export default function CashInForm({
       status: TransactionStatus.RESOLVED,
     },
   });
-
-  // SELECT INSTALLMENT UI is commented out — keep helpers for when it is re-enabled
-  // const currentInstallment = watch("installment");
-  // const installmentOptions =
-  //   currentInstallment && !INSTALLMENT_OPTIONS.includes(currentInstallment)
-  //     ? [currentInstallment, ...INSTALLMENT_OPTIONS]
-  //     : INSTALLMENT_OPTIONS;
 
   React.useEffect(() => {
     if (editData) {
@@ -164,29 +142,31 @@ export default function CashInForm({
           )}
         </div>
 
-        {/* SELECT INSTALLMENT — temporarily hidden for Construction Cash In
         <div>
-          <label className="mb-2 block ui-form-label">SELECT INSTALLMENT</label>
-          <select
-            className="common-input cursor-pointer"
+          <label className="mb-2 block ui-form-label">
+            DESCRIPTION{" "}
+            <span className="text-muted-foreground font-normal lowercase">
+              (optional)
+            </span>
+          </label>
+          <input
+            type="text"
+            maxLength={100}
+            placeholder="Enter description"
+            className={`common-input ${errors.installment ? "border-red-500 focus:border-red-500" : ""}`}
             {...register("installment", {
-              required: "Installment is required",
+              maxLength: {
+                value: 100,
+                message: "Description cannot exceed 100 characters",
+              },
             })}
-          >
-            <option value="">Select Installment</option>
-            {installmentOptions.map((opt) => (
-              <option key={opt} value={opt}>
-                {opt}
-              </option>
-            ))}
-          </select>
+          />
           {errors.installment && (
             <p className="mt-1 text-xs text-danger-text font-semibold">
               {errors.installment.message}
             </p>
           )}
         </div>
-        */}
 
         <div>
           <label className="mb-2 block ui-form-label">AMOUNT (PKR)</label>

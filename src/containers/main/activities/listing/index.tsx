@@ -18,6 +18,11 @@ import Button from "@/components/ui/Button";
 import { Can } from "@/components/auth/Can";
 import { usePermissions } from "@/hooks/usePermissions";
 import { PERMISSIONS } from "@/utils/helpers/permissions/permission-constants";
+import {
+  CONSTRUCTION_ACTIVITIES_FILTERS_KEY,
+  loadListFilters,
+  saveListFilters,
+} from "@/utils/helpers/common/list-filters-storage";
 
 type NamedItem = { id: string; name: string };
 type SectionType = "job" | "workStage" | "unit";
@@ -90,8 +95,25 @@ export default function ActivitiesListing() {
   const [jobs, setJobs] = useState<NamedItem[]>([]);
   const [workStages, setWorkStages] = useState<NamedItem[]>([]);
   const [units, setUnits] = useState<NamedItem[]>([]);
-  const [activeTab, setActiveTab] = useState<SectionType>("job");
-  const [searchQuery, setSearchQuery] = useState("");
+  const savedFilters = loadListFilters(CONSTRUCTION_ACTIVITIES_FILTERS_KEY, {
+    activeTab: "job" as SectionType,
+    searchQuery: "",
+  });
+  const [activeTab, setActiveTab] = useState<SectionType>(
+    savedFilters.activeTab === "workStage" || savedFilters.activeTab === "unit"
+      ? savedFilters.activeTab
+      : "job",
+  );
+  const [searchQuery, setSearchQuery] = useState(
+    String(savedFilters.searchQuery || ""),
+  );
+
+  useEffect(() => {
+    saveListFilters(CONSTRUCTION_ACTIVITIES_FILTERS_KEY, {
+      activeTab,
+      searchQuery,
+    });
+  }, [activeTab, searchQuery]);
 
   const [modalType, setModalType] = useState<SectionType | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);

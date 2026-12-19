@@ -355,9 +355,6 @@ export default function TransactionsTable({
                   VENDOR / CLIENT
                 </th>
                 <th className="px-6 py-4 text-xs font-bold text-left text-muted-foreground uppercase tracking-wider whitespace-nowrap">
-                  NAME BY
-                </th>
-                <th className="px-6 py-4 text-xs font-bold text-left text-muted-foreground uppercase tracking-wider whitespace-nowrap">
                   SOURCE
                 </th>
                 <th className="px-6 py-4 text-xs font-bold text-right text-muted-foreground uppercase tracking-wider whitespace-nowrap">
@@ -422,7 +419,6 @@ export default function TransactionsTable({
                       {tx?.description || "--"}
                     </td>
                     <td className="table-td">{tx?.vendorClient || "--"}</td>
-                    <td className="table-td">{tx?.enteredBy || "--"}</td>
                     <td className="table-td">
                       <div className="flex flex-col">
                         <span className="font-semibold text-foreground">

@@ -37,6 +37,12 @@ import { isErpAdminEmail } from "@/utils/helpers/permissions/erp-admin-access";
 import useStore from "@/hooks/useStore";
 import ProductSearchSelect from "@/components/ui/ProductSearchSelect";
 import { loadGharplansProductOptions } from "@/utils/helpers/models/product-sku-options";
+import {
+  SALES_FILTERS_KEY,
+  hasUrlFilterParams,
+  loadListFilters,
+  saveListFilters,
+} from "@/utils/helpers/common/list-filters-storage";
 
 type SalesViewMode = "all" | "brand" | "product";
 
@@ -85,6 +91,21 @@ const emptyFilters: SaleFilters = {
   limit: 10,
 };
 
+const SALES_URL_KEYS = [
+  "sourcePayment",
+  "status",
+  "brandId",
+  "productId",
+  "productName",
+  "supplierName",
+  "outstandingOnly",
+  "startDate",
+  "endDate",
+  "customerTypeId",
+  "view",
+  "search",
+];
+
 const filtersFromSearchParams = (searchParams: URLSearchParams): SaleFilters => ({
   ...emptyFilters,
   sourcePayment: searchParams.get("sourcePayment") || "",
@@ -101,6 +122,48 @@ const filtersFromSearchParams = (searchParams: URLSearchParams): SaleFilters => 
   customerTypeId: searchParams.get("customerTypeId") || "",
   page: 1,
 });
+
+const resolveSalesViewMode = (
+  value: string | null | undefined,
+): SalesViewMode =>
+  value === "brand" || value === "product" ? value : "all";
+
+const resolveSalesState = (searchParams: URLSearchParams) => {
+  const saved = loadListFilters(SALES_FILTERS_KEY, {
+    ...emptyFilters,
+    viewMode: "all" as SalesViewMode,
+    searchVal: "",
+  });
+  if (hasUrlFilterParams(searchParams, SALES_URL_KEYS)) {
+    const fromUrl = filtersFromSearchParams(searchParams);
+    const search = searchParams.get("search") || String(saved.search || "");
+    return {
+      filters: {
+        ...fromUrl,
+        search,
+        page: 1,
+        limit: Number(saved.limit) || 10,
+      },
+      searchVal: search,
+      viewMode: resolveSalesViewMode(
+        searchParams.get("view") || saved.viewMode,
+      ),
+    };
+  }
+  const search = String(saved.searchVal || saved.search || "");
+  return {
+    filters: {
+      ...emptyFilters,
+      ...saved,
+      outstandingOnly: Boolean(saved.outstandingOnly),
+      search: String(saved.search || ""),
+      page: Number(saved.page) || 1,
+      limit: Number(saved.limit) || 10,
+    },
+    searchVal: search,
+    viewMode: resolveSalesViewMode(saved.viewMode),
+  };
+};
 
 export default function SalesListing() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -124,10 +187,10 @@ export default function SalesListing() {
 
   const [sales, setSales] = useState<Sale[]>([]);
   const [breakdownRows, setBreakdownRows] = useState<BreakdownRow[]>([]);
-  const [viewMode, setViewMode] = useState<SalesViewMode>(() => {
-    const param = searchParams.get("view");
-    return param === "brand" || param === "product" ? param : "all";
-  });
+  const initialSalesState = resolveSalesState(searchParams);
+  const [viewMode, setViewMode] = useState<SalesViewMode>(
+    initialSalesState.viewMode,
+  );
   const [totalElements, setTotalElements] = useState(0);
   const [figures, setFigures] = useState<{
     startDate: string | null;
@@ -145,10 +208,14 @@ export default function SalesListing() {
   // const [resolveSale, setResolveSale] = useState<Sale | null>(null);
   // const [isResolveModalOpen, setIsResolveModalOpen] = useState(false);
 
-  const [searchVal, setSearchVal] = useState("");
-  const [filters, setFilters] = useState<SaleFilters>(() =>
-    filtersFromSearchParams(searchParams),
+  const [searchVal, setSearchVal] = useState(initialSalesState.searchVal);
+  const [filters, setFilters] = useState<SaleFilters>(
+    initialSalesState.filters,
   );
+
+  useEffect(() => {
+    saveListFilters(SALES_FILTERS_KEY, { ...filters, viewMode, searchVal });
+  }, [filters, viewMode, searchVal]);
 
   // Payment Details & Installment History — use Commerce Cash In instead
   // const canResolveSale = (sale: Sale) => {
@@ -226,9 +293,11 @@ export default function SalesListing() {
     getCustomerTypes(setCustomerTypes);
     getBrands(setBrands);
     getVendors(setVendors);
-    const initial = filtersFromSearchParams(searchParams);
-    setFilters(initial);
-    fetchSales(initial, viewMode);
+    const initial = resolveSalesState(searchParams);
+    setFilters(initial.filters);
+    setSearchVal(initial.searchVal);
+    setViewMode(initial.viewMode);
+    fetchSales(initial.filters, initial.viewMode);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

@@ -16,5 +16,7 @@ export const Employees_APIS = {
   getLeaves: (id: string, params: any = {}) =>
     getRequest(`/v1/employees/${id}/leaves`, params),
   update: (id: string, body: any) => patchRequest(`/v1/employees/${id}`, body),
+  setStatus: (id: string, status: boolean) =>
+    patchRequest(`/v1/employees/${id}/status`, { status }),
   delete: (id: string) => deleteRequest(`/v1/employees/${id}`),
 };

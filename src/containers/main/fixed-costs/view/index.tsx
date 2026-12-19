@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
+import ActivityHistory from "@/components/activity/ActivityHistory";
 import {
   Pencil,
   Calendar,
@@ -261,6 +262,7 @@ export default function FixedCostView() {
           </div>
         </div>
       </div>
+      <ActivityHistory entityId={id} />
     </div>
   );
 }

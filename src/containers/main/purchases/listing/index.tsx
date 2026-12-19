@@ -28,6 +28,12 @@ import { canAccessPurchasePrice } from "@/utils/helpers/permissions/purchase-pri
 import { siteRoutes } from "@/utils/helpers/enums/routes.enum";
 import useStore from "@/hooks/useStore";
 import { getWorstExpiryStatus } from "@/utils/helpers/common/expiry-status";
+import {
+  PURCHASES_FILTERS_KEY,
+  hasUrlFilterParams,
+  loadListFilters,
+  saveListFilters,
+} from "@/utils/helpers/common/list-filters-storage";
 
 interface PurchaseFilters {
   search: string;
@@ -53,6 +59,50 @@ const emptyFilters: PurchaseFilters = {
   limit: 10,
 };
 
+const PURCHASE_URL_KEYS = [
+  "status",
+  "brandId",
+  "supplierName",
+  "startDate",
+  "endDate",
+  "sourcePayment",
+  "search",
+];
+
+const resolvePurchaseState = (searchParams: URLSearchParams) => {
+  const saved = loadListFilters(PURCHASES_FILTERS_KEY, {
+    ...emptyFilters,
+    searchVal: "",
+  });
+  if (hasUrlFilterParams(searchParams, PURCHASE_URL_KEYS)) {
+    const search = searchParams.get("search") || String(saved.search || "");
+    return {
+      filters: {
+        ...emptyFilters,
+        status: searchParams.get("status") || "",
+        brandId: searchParams.get("brandId") || "",
+        supplierName: searchParams.get("supplierName") || "",
+        startDate: searchParams.get("startDate") || "",
+        endDate: searchParams.get("endDate") || "",
+        sourcePayment: searchParams.get("sourcePayment") || "",
+        search,
+        page: 1,
+        limit: Number(saved.limit) || 10,
+      },
+      searchVal: search,
+    };
+  }
+  return {
+    filters: {
+      ...emptyFilters,
+      ...saved,
+      page: Number(saved.page) || 1,
+      limit: Number(saved.limit) || 10,
+    },
+    searchVal: String(saved.searchVal || saved.search || ""),
+  };
+};
+
 export default function PurchasesListing() {
   const [searchParams] = useSearchParams();
   const { hasPermission } = usePermissions();
@@ -70,12 +120,15 @@ export default function PurchasesListing() {
   const [brands, setBrands] = useState<{ id: string; name: string }[]>([]);
   const [vendors, setVendors] = useState<{ id: string; name: string }[]>([]);
 
-  const [searchVal, setSearchVal] = useState("");
-  const [filters, setFilters] = useState<PurchaseFilters>({
-    ...emptyFilters,
-    startDate: searchParams.get("startDate") || "",
-    endDate: searchParams.get("endDate") || "",
-  });
+  const initialPurchaseState = resolvePurchaseState(searchParams);
+  const [searchVal, setSearchVal] = useState(initialPurchaseState.searchVal);
+  const [filters, setFilters] = useState<PurchaseFilters>(
+    initialPurchaseState.filters,
+  );
+
+  useEffect(() => {
+    saveListFilters(PURCHASES_FILTERS_KEY, { ...filters, searchVal });
+  }, [filters, searchVal]);
 
   const fetchPurchases = (currentFilters: PurchaseFilters) => {
     const queryParams: any = {
@@ -98,17 +151,10 @@ export default function PurchasesListing() {
   useEffect(() => {
     getBrands(setBrands);
     getPurchaseSuppliers(setVendors);
-    const initial = {
-      ...emptyFilters,
-      status: searchParams.get("status") || "",
-      brandId: searchParams.get("brandId") || "",
-      supplierName: searchParams.get("supplierName") || "",
-      startDate: searchParams.get("startDate") || "",
-      endDate: searchParams.get("endDate") || "",
-      page: 1,
-    };
-    setFilters(initial);
-    fetchPurchases(initial);
+    const initial = resolvePurchaseState(searchParams);
+    setFilters(initial.filters);
+    setSearchVal(initial.searchVal);
+    fetchPurchases(initial.filters);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
 

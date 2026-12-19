@@ -9,6 +9,7 @@ const useLeaves = () => {
   const applyLeave = async (body: {
     startDate: string;
     endDate: string;
+    leaveType: string;
     reason: string;
   }) => {
     const response = await Leaves_APIS.create(body);
@@ -34,6 +35,24 @@ const useLeaves = () => {
     } else {
       setData([]);
       setTotalElements?.(0);
+    }
+  };
+
+  const getMyQuota = async (setData: Function) => {
+    const response = await Leaves_APIS.getMyQuota();
+    if (response?.status && response.data) {
+      setData(response.data);
+    } else {
+      setData(null);
+    }
+  };
+
+  const getEmployeeQuota = async (employeeId: string, setData: Function) => {
+    const response = await Leaves_APIS.getEmployeeQuota(employeeId);
+    if (response?.status && response.data) {
+      setData(response.data);
+    } else {
+      setData(null);
     }
   };
 
@@ -114,6 +133,8 @@ const useLeaves = () => {
   return {
     applyLeave,
     getMyLeaves,
+    getMyQuota,
+    getEmployeeQuota,
     getAllLeaves,
     approveLeave,
     rejectLeave,

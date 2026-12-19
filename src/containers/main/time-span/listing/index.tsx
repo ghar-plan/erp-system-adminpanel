@@ -25,6 +25,11 @@ import Button from "@/components/ui/Button";
 import { Can } from "@/components/auth/Can";
 import { PERMISSIONS } from "@/utils/helpers/permissions/permission-constants";
 import { errorToaster } from "@/utils/helpers/common/alert-service";
+import {
+  TIME_SPAN_FILTERS_KEY,
+  loadListFilters,
+  saveListFilters,
+} from "@/utils/helpers/common/list-filters-storage";
 
 type RowDraft = {
   years: string;
@@ -75,14 +80,41 @@ export default function TimeSpanListing() {
     ProductSkuGroup[] | null
   >(null);
 
-  const [searchVal, setSearchVal] = useState("");
-  const [appliedSearch, setAppliedSearch] = useState("");
-  const [statusFilter, setStatusFilter] =
-    useState<TimeSpanStatusFilter>("all");
-  const [appliedStatus, setAppliedStatus] =
-    useState<TimeSpanStatusFilter>("all");
-  const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(10);
+  const savedFilters = loadListFilters(TIME_SPAN_FILTERS_KEY, {
+    searchVal: "",
+    appliedSearch: "",
+    statusFilter: "all" as TimeSpanStatusFilter,
+    appliedStatus: "all" as TimeSpanStatusFilter,
+    page: 1,
+    limit: 10,
+  });
+  const restoredStatus = (value: unknown): TimeSpanStatusFilter =>
+    value === "missing" || value === "set" ? value : "all";
+  const [searchVal, setSearchVal] = useState(
+    String(savedFilters.searchVal || savedFilters.appliedSearch || ""),
+  );
+  const [appliedSearch, setAppliedSearch] = useState(
+    String(savedFilters.appliedSearch || ""),
+  );
+  const [statusFilter, setStatusFilter] = useState<TimeSpanStatusFilter>(
+    restoredStatus(savedFilters.statusFilter || savedFilters.appliedStatus),
+  );
+  const [appliedStatus, setAppliedStatus] = useState<TimeSpanStatusFilter>(
+    restoredStatus(savedFilters.appliedStatus),
+  );
+  const [page, setPage] = useState(Number(savedFilters.page) || 1);
+  const [limit, setLimit] = useState(Number(savedFilters.limit) || 10);
+
+  useEffect(() => {
+    saveListFilters(TIME_SPAN_FILTERS_KEY, {
+      searchVal,
+      appliedSearch,
+      statusFilter,
+      appliedStatus,
+      page,
+      limit,
+    });
+  }, [searchVal, appliedSearch, statusFilter, appliedStatus, page, limit]);
 
   const applyStatusPage = (
     allGroups: ProductSkuGroup[],
@@ -150,7 +182,9 @@ export default function TimeSpanListing() {
       try {
         const map = await getLifespanMap();
         setLifespanMap(map);
-        await loadProducts(1, limit, "", "all", map, { manageLoading: false });
+        await loadProducts(page, limit, appliedSearch, appliedStatus, map, {
+          manageLoading: false,
+        });
       } finally {
         setLoading(false);
       }

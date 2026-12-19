@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ShoppingCart, ReceiptText, Wallet } from "lucide-react";
 import SaleCreate from "@/containers/main/sales/create";
@@ -9,6 +9,11 @@ import CommerceCashflow from "@/containers/main/commerce-cashflow";
 import { usePermissions } from "@/hooks/usePermissions";
 import { PERMISSIONS } from "@/utils/helpers/permissions/permission-constants";
 import { siteRoutes } from "@/utils/helpers/enums/routes.enum";
+import {
+  COMMERCE_HUB_TAB_KEY,
+  loadListFilters,
+  saveListFilters,
+} from "@/utils/helpers/common/list-filters-storage";
 
 type CommerceTab = "sales" | "purchases" | "cashflow";
 
@@ -50,13 +55,21 @@ export default function CommerceHub() {
     return list;
   }, [canSales, canPurchases, canCashflow]);
 
-  const requested = (searchParams.get("tab") || "sales") as CommerceTab;
+  const savedTab = loadListFilters(COMMERCE_HUB_TAB_KEY, {
+    tab: "sales" as CommerceTab,
+  }).tab;
+  const requested = (searchParams.get("tab") || savedTab || "sales") as CommerceTab;
   const activeTab: CommerceTab =
     tabs.find((t) => t.id === requested)?.id || tabs[0]?.id || "sales";
 
   const setTab = (tab: CommerceTab) => {
+    saveListFilters(COMMERCE_HUB_TAB_KEY, { tab });
     setSearchParams(tab === "sales" ? {} : { tab }, { replace: true });
   };
+
+  useEffect(() => {
+    saveListFilters(COMMERCE_HUB_TAB_KEY, { tab: activeTab });
+  }, [activeTab]);
 
   if (!tabs.length) {
     return (

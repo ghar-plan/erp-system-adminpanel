@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Wallet } from "lucide-react";
 import useCommerceCashflow from "./useHooks";
+import { errorToaster } from "@/utils/helpers/common/alert-service";
 import CashInForm, { CommerceCashInFormInputs } from "./components/CashInForm";
 import CashOutForm, {
   CommerceCashOutFormInputs,
@@ -10,6 +12,11 @@ import Pagination from "@/components/particles/table/pagination";
 import { CanIf } from "@/components/auth/Can";
 import { usePermissions } from "@/hooks/usePermissions";
 import { PERMISSIONS } from "@/utils/helpers/permissions/permission-constants";
+import {
+  COMMERCE_CASHFLOW_FILTERS_KEY,
+  loadListFilters,
+  saveListFilters,
+} from "@/utils/helpers/common/list-filters-storage";
 
 interface HistoryFilters {
   type: string;
@@ -36,6 +43,7 @@ const emptyFilters: HistoryFilters = {
 };
 
 export default function CommerceCashflow() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const { hasAnyPermission } = usePermissions();
   const canRead = hasAnyPermission([
     PERMISSIONS.COMMERCE_CASH_FLOW_READ,
@@ -61,6 +69,10 @@ export default function CommerceCashflow() {
     getOutstandingPurchases,
     recordCashIn,
     recordCashOut,
+    updateCashIn,
+    updateCashOut,
+    getInById,
+    getOutById,
   } = useCommerceCashflow();
 
   const [sales, setSales] = useState<any[]>([]);
@@ -74,10 +86,20 @@ export default function CommerceCashflow() {
   });
   const [submittingIn, setSubmittingIn] = useState(false);
   const [submittingOut, setSubmittingOut] = useState(false);
+  const [editDataIn, setEditDataIn] = useState<any>(null);
+  const [editDataOut, setEditDataOut] = useState<any>(null);
 
-  const [draftFilters, setDraftFilters] = useState<HistoryFilters>(emptyFilters);
+  const savedFilters = loadListFilters(
+    COMMERCE_CASHFLOW_FILTERS_KEY,
+    emptyFilters,
+  );
+  const [draftFilters, setDraftFilters] = useState<HistoryFilters>(savedFilters);
   const [appliedFilters, setAppliedFilters] =
-    useState<HistoryFilters>(emptyFilters);
+    useState<HistoryFilters>(savedFilters);
+
+  useEffect(() => {
+    saveListFilters(COMMERCE_CASHFLOW_FILTERS_KEY, appliedFilters);
+  }, [appliedFilters]);
 
   const fetchHistory = async (filters: HistoryFilters) => {
     const queryParams: Record<string, string | number> = {
@@ -163,38 +185,96 @@ export default function CommerceCashflow() {
     }));
   };
 
+  const clearEditParams = () => {
+    const next = new URLSearchParams(searchParams);
+    next.delete("editIn");
+    next.delete("editOut");
+    if (!next.get("tab")) next.set("tab", "cashflow");
+    setSearchParams(next, { replace: true });
+  };
+
+  const startEditIn = async (id: string) => {
+    await getInById(id, (data: any) => {
+      if (!data) {
+        errorToaster("Cash in entry not found");
+        return;
+      }
+      if (data.canEdit === false) {
+        errorToaster(data.editBlockedReason || "This cash in cannot be edited");
+        return;
+      }
+      setEditDataOut(null);
+      setEditDataIn(data);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+  };
+
+  const startEditOut = async (id: string) => {
+    await getOutById(id, (data: any) => {
+      if (!data) {
+        errorToaster("Cash out entry not found");
+        return;
+      }
+      if (data.canEdit === false) {
+        errorToaster(data.editBlockedReason || "This cash out cannot be edited");
+        return;
+      }
+      setEditDataIn(null);
+      setEditDataOut(data);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+  };
+
+  useEffect(() => {
+    const editIn = searchParams.get("editIn");
+    const editOut = searchParams.get("editOut");
+    if (editIn) startEditIn(editIn);
+    else if (editOut) startEditOut(editOut);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
+
   const handleCashIn = async (data: CommerceCashInFormInputs) => {
     setSubmittingIn(true);
-    await recordCashIn(
-      {
-        customerTypeId: data.customerTypeId,
-        installment: "Full Payment",
-        amount: Number(data.amount),
-        entryDate: data.entryDate,
-        enteredBy: data.enteredBy,
-        paymentSource: data.paymentSource || "Cash",
-        ...(data.mediaId ? { mediaId: data.mediaId } : {}),
-      },
-      () => refresh(),
-    );
+    const payload = {
+      customerTypeId: data.customerTypeId,
+      installment: "Full Payment",
+      amount: Number(data.amount),
+      entryDate: data.entryDate,
+      enteredBy: data.enteredBy,
+      paymentSource: data.paymentSource || "Cash",
+      ...(data.mediaId ? { mediaId: data.mediaId } : {}),
+    };
+    const ok = editDataIn
+      ? await updateCashIn(editDataIn.id, payload, () => {
+          setEditDataIn(null);
+          clearEditParams();
+          refresh();
+        })
+      : await recordCashIn(payload, () => refresh());
     setSubmittingIn(false);
+    return ok;
   };
 
   const handleCashOut = async (data: CommerceCashOutFormInputs) => {
     setSubmittingOut(true);
-    await recordCashOut(
-      {
-        supplierName: data.supplierName.trim(),
-        installment: data.installment?.trim() || "Full Payment",
-        amount: Number(data.amount),
-        entryDate: data.entryDate,
-        enteredBy: data.enteredBy,
-        paymentSource: data.paymentSource || "Cash",
-        ...(data.mediaId ? { mediaId: data.mediaId } : {}),
-      },
-      () => refresh(),
-    );
+    const payload = {
+      supplierName: data.supplierName.trim(),
+      installment: data.installment?.trim() || "Full Payment",
+      amount: Number(data.amount),
+      entryDate: data.entryDate,
+      enteredBy: data.enteredBy,
+      paymentSource: data.paymentSource || "Cash",
+      ...(data.mediaId ? { mediaId: data.mediaId } : {}),
+    };
+    const ok = editDataOut
+      ? await updateCashOut(editDataOut.id, payload, () => {
+          setEditDataOut(null);
+          clearEditParams();
+          refresh();
+        })
+      : await recordCashOut(payload, () => refresh());
     setSubmittingOut(false);
+    return ok;
   };
 
   if (!canRead) {
@@ -242,6 +322,11 @@ export default function CommerceCashflow() {
               sales={sales}
               onSubmit={handleCashIn}
               submitting={submittingIn}
+              editData={editDataIn}
+              onCancelEdit={() => {
+                setEditDataIn(null);
+                clearEditParams();
+              }}
             />
           ) : null}
         </CanIf>
@@ -264,6 +349,11 @@ export default function CommerceCashflow() {
               purchases={purchases}
               onSubmit={handleCashOut}
               submitting={submittingOut}
+              editData={editDataOut}
+              onCancelEdit={() => {
+                setEditDataOut(null);
+                clearEditParams();
+              }}
             />
           ) : null}
         </CanIf>
@@ -286,10 +376,6 @@ export default function CommerceCashflow() {
           setFilterParty={(v) =>
             setDraftFilters((prev) => ({ ...prev, party: v }))
           }
-          filterEnteredBy={draftFilters.enteredBy}
-          setFilterEnteredBy={(v) =>
-            setDraftFilters((prev) => ({ ...prev, enteredBy: v }))
-          }
           filterStartDate={draftFilters.startDate}
           setFilterStartDate={(v) =>
             setDraftFilters((prev) => ({ ...prev, startDate: v }))
@@ -304,6 +390,10 @@ export default function CommerceCashflow() {
           }
           onApplyFilters={handleApplyFilters}
           onResetFilters={handleResetFilters}
+          onEdit={(tx) => {
+            if (tx.type === "CASH IN") startEditIn(tx.id);
+            else startEditOut(tx.id);
+          }}
         />
 
         {totalElements > 0 ? (

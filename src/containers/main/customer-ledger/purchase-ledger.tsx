@@ -4,13 +4,14 @@ import {
   BookOpen,
   Banknote,
   Scale,
-  ShoppingCart,
   Eye,
   Search,
   FileText,
   Share2,
   Loader2,
   Package,
+  TrendingDown,
+  TrendingUp,
 } from "lucide-react";
 import Button from "@/components/ui/Button";
 import Pagination from "@/components/particles/table/pagination";
@@ -26,6 +27,11 @@ import {
   sanitizePdfFileName,
   shareLedgerPdf,
 } from "@/utils/helpers/models/ledger/ledger-pdf";
+import {
+  PURCHASE_LEDGER_FILTERS_KEY,
+  loadListFilters,
+  saveListFilters,
+} from "@/utils/helpers/common/list-filters-storage";
 
 interface LedgerEntry {
   id: string;
@@ -36,6 +42,8 @@ interface LedgerEntry {
   productName: string;
   particulars?: string;
   quantity: number;
+  rate?: number | null;
+  lineTotal?: number | null;
   cashIn?: number | null;
   cashOut?: number | null;
   amount: number | null;
@@ -51,6 +59,7 @@ interface LedgerSummary {
   totalAmount: number | null;
   totalPayment: number | null;
   totalBalance: number | null;
+  grossProfit: number | null;
 }
 
 interface SupplierOption {
@@ -60,19 +69,68 @@ interface SupplierOption {
 
 export default function PurchaseLedger() {
   const [suppliers, setSuppliers] = useState<SupplierOption[]>([]);
+  const savedLedger = loadListFilters(PURCHASE_LEDGER_FILTERS_KEY, {
+    supplier: "",
+    productSearch: "",
+    startDate: "",
+    endDate: "",
+    sourcePayment: "",
+    page: 1,
+    limit: 25,
+  });
   // Draft = form values. Applied = last API query (title/summary follow applied only).
-  const [draftSupplier, setDraftSupplier] = useState("");
-  const [draftProductSearch, setDraftProductSearch] = useState("");
-  const [draftStartDate, setDraftStartDate] = useState("");
-  const [draftEndDate, setDraftEndDate] = useState("");
-  const [draftSourcePayment, setDraftSourcePayment] = useState("");
-  const [appliedSupplier, setAppliedSupplier] = useState("");
-  const [appliedProductSearch, setAppliedProductSearch] = useState("");
-  const [appliedStartDate, setAppliedStartDate] = useState("");
-  const [appliedEndDate, setAppliedEndDate] = useState("");
-  const [appliedSourcePayment, setAppliedSourcePayment] = useState("");
-  const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(25);
+  const [draftSupplier, setDraftSupplier] = useState(
+    String(savedLedger.supplier || ""),
+  );
+  const [draftProductSearch, setDraftProductSearch] = useState(
+    String(savedLedger.productSearch || ""),
+  );
+  const [draftStartDate, setDraftStartDate] = useState(
+    String(savedLedger.startDate || ""),
+  );
+  const [draftEndDate, setDraftEndDate] = useState(
+    String(savedLedger.endDate || ""),
+  );
+  const [draftSourcePayment, setDraftSourcePayment] = useState(
+    String(savedLedger.sourcePayment || ""),
+  );
+  const [appliedSupplier, setAppliedSupplier] = useState(
+    String(savedLedger.supplier || ""),
+  );
+  const [appliedProductSearch, setAppliedProductSearch] = useState(
+    String(savedLedger.productSearch || ""),
+  );
+  const [appliedStartDate, setAppliedStartDate] = useState(
+    String(savedLedger.startDate || ""),
+  );
+  const [appliedEndDate, setAppliedEndDate] = useState(
+    String(savedLedger.endDate || ""),
+  );
+  const [appliedSourcePayment, setAppliedSourcePayment] = useState(
+    String(savedLedger.sourcePayment || ""),
+  );
+  const [page, setPage] = useState(Number(savedLedger.page) || 1);
+  const [limit, setLimit] = useState(Number(savedLedger.limit) || 25);
+
+  useEffect(() => {
+    saveListFilters(PURCHASE_LEDGER_FILTERS_KEY, {
+      supplier: appliedSupplier,
+      productSearch: appliedProductSearch,
+      startDate: appliedStartDate,
+      endDate: appliedEndDate,
+      sourcePayment: appliedSourcePayment,
+      page,
+      limit,
+    });
+  }, [
+    appliedSupplier,
+    appliedProductSearch,
+    appliedStartDate,
+    appliedEndDate,
+    appliedSourcePayment,
+    page,
+    limit,
+  ]);
   const [totalElements, setTotalElements] = useState(0);
   const [entries, setEntries] = useState<LedgerEntry[]>([]);
   const [summary, setSummary] = useState<LedgerSummary>({
@@ -80,6 +138,7 @@ export default function PurchaseLedger() {
     totalAmount: 0,
     totalPayment: 0,
     totalBalance: 0,
+    grossProfit: 0,
   });
   const [loading, setLoading] = useState(false);
   const [hasQueried, setHasQueried] = useState(false);
@@ -117,6 +176,7 @@ export default function PurchaseLedger() {
             totalAmount: 0,
             totalPayment: 0,
             totalBalance: 0,
+            grossProfit: 0,
           },
         );
         setTotalElements(response.data.total || 0);
@@ -137,7 +197,15 @@ export default function PurchaseLedger() {
         setSuppliers(response.data);
       }
     });
-    fetchLedger(1, limit, "", "", "", "", "");
+    fetchLedger(
+      Number(savedLedger.page) || 1,
+      Number(savedLedger.limit) || limit,
+      String(savedLedger.supplier || ""),
+      String(savedLedger.startDate || ""),
+      String(savedLedger.endDate || ""),
+      String(savedLedger.sourcePayment || ""),
+      String(savedLedger.productSearch || ""),
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -424,13 +492,28 @@ export default function PurchaseLedger() {
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <div className="bg-card border border-border-main p-4 rounded-xl shadow-xs">
               <div className="flex items-center gap-2 text-muted-foreground mb-2">
-                <ShoppingCart size={16} />
+                {Number(summary.grossProfit || 0) < 0 ? (
+                  <TrendingDown size={16} />
+                ) : (
+                  <TrendingUp size={16} />
+                )}
                 <span className="text-[10px] font-bold uppercase tracking-wider">
-                  Entries
+                  {Number(summary.grossProfit || 0) < 0 ? "Gross Loss" : "Gross Profit"}
                 </span>
               </div>
-              <p className="text-2xl font-bold text-foreground">
-                {summary.totalEntries}
+              <p
+                className={`text-2xl font-bold ${
+                  Number(summary.grossProfit || 0) < 0
+                    ? "text-red-600"
+                    : "text-success-text"
+                }`}
+              >
+                {summary.grossProfit == null
+                  ? "--"
+                  : formatMoney(Math.abs(Number(summary.grossProfit || 0)))}
+              </p>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                (Selling − Purchase cost) × Qty
               </p>
             </div>
             <div className="bg-card border border-border-main p-4 rounded-xl shadow-xs">
@@ -480,11 +563,17 @@ export default function PurchaseLedger() {
                       <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider">
                         Particulars
                       </th>
-                      <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider whitespace-nowrap text-right">
-                        Material Purchased
+                        <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider whitespace-nowrap text-right">
+                        <span className="block">Material Purchased</span>
+                        <span className="block text-[10px] font-medium normal-case tracking-normal">
+                          Purchase amount
+                        </span>
                       </th>
                       <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider whitespace-nowrap text-right">
-                        Cash Out (Paid)
+                        <span className="block">Cash Out (Paid)</span>
+                        <span className="block text-[10px] font-medium normal-case tracking-normal">
+                          Payment to supplier
+                        </span>
                       </th>
                       <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider whitespace-nowrap text-right">
                         Balance
@@ -511,9 +600,24 @@ export default function PurchaseLedger() {
                                 </span>
                               ) : null}
                               <span className="font-medium text-foreground">
-                                {entry.particulars || entry.productName || "--"}
+                                {entry.entryType === "PURCHASE"
+                                  ? entry.productName || entry.particulars || "--"
+                                  : entry.particulars || entry.productName || "--"}
                               </span>
                             </div>
+                            {entry.entryType === "PURCHASE" ? (
+                              <p className="text-xs text-muted-foreground mt-0.5">
+                                Qty {Number(entry.quantity || 0)}
+                                {entry.rate != null
+                                  ? ` × Price ${formatMoney(entry.rate)}`
+                                  : ""}
+                              </p>
+                            ) : null}
+                            {entry.remarks ? (
+                              <p className="text-xs text-muted-foreground mt-0.5">
+                                {entry.remarks}
+                              </p>
+                            ) : null}
                           </td>
                           <td className="px-4 py-3 text-sm text-right font-mono font-semibold whitespace-nowrap">
                             {billVal && billVal > 0 ? formatMoney(billVal) : "--"}

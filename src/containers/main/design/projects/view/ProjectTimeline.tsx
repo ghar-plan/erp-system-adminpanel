@@ -376,7 +376,6 @@ export default function ProjectTimeline({
                           </div>
                           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                             <Field label="Installment" value={event.data.installment} />
-                            <Field label="Entered By" value={event.data.enteredBy} />
                             <Field label="Source of Payment" value={event.data.paymentSource} />
                             <Field label="Cheque No" value={event.data.chequeNo} />
                             <Field label="Transaction ID" value={event.data.transactionId} />
@@ -439,7 +438,6 @@ export default function ProjectTimeline({
                             />
                             <Field label="Item / Description" value={event.data.items} />
                             <Field label="Amount" value={formatMoney(total)} />
-                            <Field label="Entered By" value={event.data.enteredBy} />
                             <Field label="Source of Payment" value={event.data.paymentSource} />
                             <Field label="Cheque No" value={event.data.chequeNo} />
                             <Field label="Transaction ID" value={event.data.transactionId} />

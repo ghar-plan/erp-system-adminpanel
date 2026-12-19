@@ -8,29 +8,62 @@ import DataNotFound from "@/components/particles/table/data-not-found";
 import Button from "@/components/ui/Button";
 import { Can } from "@/components/auth/Can";
 import { usePermissions } from "@/hooks/usePermissions";
+import useStore from "@/hooks/useStore";
 import { PERMISSIONS } from "@/utils/helpers/permissions/permission-constants";
 import { siteRoutes } from "@/utils/helpers/enums/routes.enum";
+import {
+  EMPLOYEES_FILTERS_KEY,
+  loadListFilters,
+  saveListFilters,
+} from "@/utils/helpers/common/list-filters-storage";
 
 export default function EmployeesListing() {
   const navigate = useNavigate();
+  const { getUser } = useStore();
+  const currentUser = getUser();
   const { hasPermission } = usePermissions();
-  const { getEmployees, deleteEmployee } = useEmployees();
+  const { getEmployees, setEmployeeStatus, deleteEmployee } = useEmployees();
   const canView = hasPermission(PERMISSIONS.EMPLOYEE_READ);
   const canUpdate = hasPermission(PERMISSIONS.EMPLOYEE_UPDATE);
   const canDelete = hasPermission(PERMISSIONS.EMPLOYEE_DELETE);
   const showActions = canView || canUpdate || canDelete;
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [totalElements, setTotalElements] = useState(0);
-  const [searchVal, setSearchVal] = useState("");
-  const [statusVal, setStatusVal] = useState("");
-  const [typeVal, setTypeVal] = useState("");
-  const [filters, setFilters] = useState({
+  const savedFilters = loadListFilters(EMPLOYEES_FILTERS_KEY, {
     search: "",
+    searchVal: "",
     status: "",
+    statusVal: "",
     employeeType: "",
+    typeVal: "",
     page: 1,
     limit: 10,
   });
+  const [searchVal, setSearchVal] = useState(
+    String(savedFilters.searchVal || savedFilters.search || ""),
+  );
+  const [statusVal, setStatusVal] = useState(
+    String(savedFilters.statusVal || savedFilters.status || ""),
+  );
+  const [typeVal, setTypeVal] = useState(
+    String(savedFilters.typeVal || savedFilters.employeeType || ""),
+  );
+  const [filters, setFilters] = useState({
+    search: String(savedFilters.search || ""),
+    status: String(savedFilters.status || ""),
+    employeeType: String(savedFilters.employeeType || ""),
+    page: Number(savedFilters.page) || 1,
+    limit: Number(savedFilters.limit) || 10,
+  });
+
+  useEffect(() => {
+    saveListFilters(EMPLOYEES_FILTERS_KEY, {
+      ...filters,
+      searchVal,
+      statusVal,
+      typeVal,
+    });
+  }, [filters, searchVal, statusVal, typeVal]);
 
   const fetchEmployees = (current = filters) => {
     getEmployees(
@@ -47,7 +80,7 @@ export default function EmployeesListing() {
   };
 
   useEffect(() => {
-    fetchEmployees({ ...filters, page: 1 });
+    fetchEmployees(filters);
   }, []);
 
   const handleApplyFilters = () => {
@@ -211,15 +244,44 @@ export default function EmployeesListing() {
                       </td>
                       <td className="table-td">{employee.mobileNumber || "--"}</td>
                       <td className="table-td">
-                        <span
-                          className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-semibold ${
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={employee.user?.status !== false}
+                          disabled={
+                            !canUpdate ||
+                            !employee.userId ||
+                            employee.userId === currentUser?.id
+                          }
+                          title={
+                            employee.userId === currentUser?.id
+                              ? "You cannot disable your own account"
+                              : employee.user?.status === false
+                                ? "Enable employee"
+                                : "Disable employee"
+                          }
+                          onClick={() =>
+                            canUpdate &&
+                            setEmployeeStatus(
+                              employee.id,
+                              employee.user?.status === false,
+                              () => fetchEmployees(filters),
+                            )
+                          }
+                          className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
                             employee.user?.status === false
-                              ? "border-border-main bg-muted-foreground/10 text-muted-foreground"
-                              : "border-primary/20 bg-primary/10 text-primary"
+                              ? "bg-muted-foreground/30"
+                              : "bg-primary"
                           }`}
                         >
-                          {employee.user?.status === false ? "Disabled" : "Enabled"}
-                        </span>
+                          <span
+                            className={`pointer-events-none absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${
+                              employee.user?.status === false
+                                ? "translate-x-0"
+                                : "translate-x-5"
+                            }`}
+                          />
+                        </button>
                       </td>
                       {showActions ? (
                         <td className="px-6 py-4 whitespace-nowrap">

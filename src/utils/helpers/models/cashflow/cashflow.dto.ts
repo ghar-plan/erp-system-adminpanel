@@ -59,7 +59,7 @@ export const PAYMENT_SOURCE_OPTIONS = Object.values(PaymentSource);
 
 export const buildPaymentDetailsPayload = (data: {
   entryDate: string;
-  enteredBy: string;
+  enteredBy?: string;
   paymentSource?: string;
   status?: string;
   paidAmount?: string | number;
@@ -69,7 +69,7 @@ export const buildPaymentDetailsPayload = (data: {
   mediaId?: string;
 }) => ({
   entryDate: data.entryDate,
-  enteredBy: data.enteredBy.trim(),
+  ...(data.enteredBy?.trim() ? { enteredBy: data.enteredBy.trim() } : {}),
   ...(data.paymentSource ? { paymentSource: data.paymentSource } : {}),
   ...(data.status ? { status: data.status } : {}),
   ...(data.paidAmount !== undefined && data.paidAmount !== ""

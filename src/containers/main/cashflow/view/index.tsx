@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import ActivityHistory from "@/components/activity/ActivityHistory";
 import {
   ArrowDownCircle,
   ArrowUpCircle,
@@ -15,7 +16,6 @@ import {
   Layers,
   Loader2,
   Package,
-  User,
   Users,
   Wallet,
   Briefcase,
@@ -333,12 +333,6 @@ export default function CashflowView() {
               label="Project"
               value={entry.project?.siteName}
             />
-            <DetailItem
-              icon={<User size={20} />}
-              iconClass="bg-accent-bg text-accent-text"
-              label="Entered By"
-              value={entry.enteredBy}
-            />
             {/* Source of Payment — temporarily hidden
             <DetailItem
               icon={<Landmark size={20} />}
@@ -398,8 +392,8 @@ export default function CashflowView() {
                 <DetailItem
                   icon={<FileText size={20} />}
                   iconClass="bg-success-bg text-success-text"
-                  label="Installment"
-                  value={entry.installment}
+                  label="Description"
+                  value={entry.installment || "--"}
                 />
                 <DetailItem
                   icon={<Coins size={20} />}
@@ -487,6 +481,8 @@ export default function CashflowView() {
         </div>
       </div>
 
+      <ActivityHistory entityId={id} />
+
       {/* Installments History Card */}
       {isCashOut && entry.installments && entry.installments.length > 0 && (
         <div className="app-card border border-border-main max-w-4xl shadow-xs animate-slide-up">
@@ -511,7 +507,6 @@ export default function CashflowView() {
                     <th className="py-3 px-4 text-left">INSTALLMENT</th>
                     <th className="py-3 px-4 text-left">DATE</th>
                     <th className="py-3 px-4 text-left">SOURCE</th>
-                    <th className="py-3 px-4 text-left">ENTERED BY</th>
                     <th className="py-3 px-4 text-left">NOTES</th>
                     <th className="py-3 px-4 text-right">AMOUNT PAID</th>
                   </tr>
@@ -529,9 +524,6 @@ export default function CashflowView() {
                         <span className="px-2 py-0.5 rounded bg-muted-foreground/10 text-foreground font-semibold">
                           {inst.paymentSource || "--"}
                         </span>
-                      </td>
-                      <td className="py-3 px-4 text-muted-foreground">
-                        {inst.enteredBy || "--"}
                       </td>
                       <td className="py-3 px-4 text-muted-foreground max-w-[200px] truncate">
                         {inst.notes || "--"}

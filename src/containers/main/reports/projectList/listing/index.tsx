@@ -13,6 +13,11 @@ import { Can } from "@/components/auth/Can";
 import { usePermissions } from "@/hooks/usePermissions";
 import { PERMISSIONS } from "@/utils/helpers/permissions/permission-constants";
 import { Vendor } from "@/utils/helpers/models/vendors/vendor.dto";
+import {
+  CONSTRUCTION_PROJECT_LEDGER_FILTERS_KEY,
+  loadListFilters,
+  saveListFilters,
+} from "@/utils/helpers/common/list-filters-storage";
 
 interface LedgerSummaryData {
   totalActiveProjects: number;
@@ -30,10 +35,32 @@ export default function ProjectLedger() {
 
   const [projects, setProjects] = useState<Project[]>([]);
   const [vendors, setVendors] = useState<Vendor[]>([]);
-  const [selectedProjectId, setSelectedProjectId] = useState<string>("");
-  const [selectedVendorId, setSelectedVendorId] = useState<string>("");
+  const savedFilters = loadListFilters(CONSTRUCTION_PROJECT_LEDGER_FILTERS_KEY, {
+    selectedProjectId: "",
+    selectedVendorId: "",
+    page: 1,
+    limit: 10,
+  });
+  const [selectedProjectId, setSelectedProjectId] = useState<string>(
+    String(savedFilters.selectedProjectId || ""),
+  );
+  const [selectedVendorId, setSelectedVendorId] = useState<string>(
+    String(savedFilters.selectedVendorId || ""),
+  );
   const [totalElements, setTotalElements] = useState(0);
-  const [filters, setFilters] = useState({ page: 1, limit: 10 });
+  const [filters, setFilters] = useState({
+    page: Number(savedFilters.page) || 1,
+    limit: Number(savedFilters.limit) || 10,
+  });
+
+  useEffect(() => {
+    saveListFilters(CONSTRUCTION_PROJECT_LEDGER_FILTERS_KEY, {
+      selectedProjectId,
+      selectedVendorId,
+      page: filters.page,
+      limit: filters.limit,
+    });
+  }, [selectedProjectId, selectedVendorId, filters.page, filters.limit]);
   const [summaryData, setSummaryData] = useState<LedgerSummaryData>({
     totalActiveProjects: 0,
     totalOutflowYTD: 0,
