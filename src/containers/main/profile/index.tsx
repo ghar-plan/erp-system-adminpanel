@@ -25,6 +25,10 @@ import {
   successToaster,
   errorToaster,
 } from "@/utils/helpers/common/alert-service";
+import {
+  formatRoleName,
+  getAssignedRoles,
+} from "@/utils/helpers/common/auth-mapper";
 
 interface ProfileFormInputs {
   fullName: string;
@@ -152,12 +156,7 @@ export default function MyProfile() {
   };
 
   const displayName = currentUser?.fullName || currentUser?.name || "Active User";
-  const userRole =
-    currentUser?.currentRole ||
-    (typeof currentUser?.role === "string"
-      ? currentUser.role
-      : currentUser?.role?.name) ||
-    "User";
+  const assignedRoles = getAssignedRoles(currentUser);
 
   const initials = displayName
     .split(" ")
@@ -181,14 +180,9 @@ export default function MyProfile() {
 
               {/* Title & Meta */}
               <div className="space-y-1.5 min-w-0">
-                <div className="flex items-center gap-2.5 flex-wrap">
-                  <h1 className="text-xl sm:text-2xl font-bold text-foreground truncate">
-                    {displayName}
-                  </h1>
-                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold bg-primary/10 text-primary border border-primary/20 uppercase tracking-wide">
-                    {userRole}
-                  </span>
-                </div>
+                <h1 className="text-xl sm:text-2xl font-bold text-foreground truncate">
+                  {displayName}
+                </h1>
                 <div className="flex items-center gap-4 text-xs sm:text-sm text-muted-foreground flex-wrap">
                   {currentUser?.email && (
                     <span className="flex items-center gap-1.5">
@@ -639,21 +633,32 @@ export default function MyProfile() {
               Account & Role Overview
             </h2>
             <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-              Overview of your assigned role, account status, and system access scope.
+              Overview of your assigned roles and account status.
             </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {/* Assigned Role */}
+            {/* Assigned Roles */}
             <div className="p-4 rounded-xl border border-border-main bg-panel-bg space-y-2">
               <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground block">
-                Assigned Role
+                {assignedRoles.length > 1 ? "Assigned Roles" : "Assigned Role"}
               </span>
-              <div className="flex items-center gap-2.5">
-                <Shield size={18} className="text-primary" />
-                <span className="text-base font-bold text-foreground uppercase tracking-wide">
-                  {userRole}
-                </span>
+              <div className="flex items-start gap-2.5">
+                <Shield size={18} className="text-primary mt-0.5 shrink-0" />
+                <div className="flex flex-wrap gap-1.5">
+                  {assignedRoles.length ? (
+                    assignedRoles.map((role) => (
+                      <span
+                        key={role.id || role.name}
+                        className="inline-flex items-center rounded-md border border-primary/20 bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary"
+                      >
+                        {formatRoleName(role.name)}
+                      </span>
+                    ))
+                  ) : (
+                    <span className="text-base font-bold text-foreground">User</span>
+                  )}
+                </div>
               </div>
             </div>
 
@@ -670,27 +675,6 @@ export default function MyProfile() {
               </div>
             </div>
           </div>
-
-          {/* Permissions Overview */}
-          {Array.isArray(currentUser?.permissions) && currentUser.permissions.length > 0 && (
-            <div className="pt-4 border-t border-border-main/60 space-y-3">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-foreground">
-                  Active Granted Permissions ({currentUser.permissions.length})
-                </h3>
-              </div>
-              <div className="flex flex-wrap gap-2 max-h-56 overflow-y-auto custom-scrollbar p-1">
-                {currentUser.permissions.map((perm: string, index: number) => (
-                  <span
-                    key={index}
-                    className="px-2.5 py-1 rounded-md text-xs font-mono font-medium bg-card border border-border-main text-foreground/80 shadow-2xs"
-                  >
-                    {perm}
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
       )}
     </div>

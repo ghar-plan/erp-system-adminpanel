@@ -11,6 +11,7 @@ export type AuthSession = {
   fullName: string;
   status: boolean | string;
   role: AuthRole;
+  roles: AuthRole[];
   currentRole: string;
   isSuperAdmin: boolean;
   isClient: boolean;

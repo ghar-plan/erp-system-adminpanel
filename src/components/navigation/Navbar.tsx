@@ -157,17 +157,6 @@ const Navbar: React.FC = () => {
                   <User size={16} className="text-muted-foreground" />
                   <span>My Profile</span>
                 </Link>
-
-                {currentRole && (
-                  <div className="flex items-center justify-between px-3 py-2 rounded-lg text-xs bg-panel-bg border border-panel-border text-muted-foreground my-2">
-                    <span className="font-semibold uppercase tracking-wider text-[10px]">
-                      Role
-                    </span>
-                    <span className="font-bold text-foreground uppercase tracking-wide px-1.5 py-0.5 rounded bg-primary/10 text-[9px] border border-primary/20">
-                      {currentRole.replace(/_/g, " ")}
-                    </span>
-                  </div>
-                )}
               </div>
 
               {/* Logout Divider */}

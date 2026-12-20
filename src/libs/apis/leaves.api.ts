@@ -22,6 +22,5 @@ export const Leaves_APIS = {
     patchRequest(`/v1/leaves/${id}/approve`, note ? { note } : {}),
   reject: (id: string, note?: string) =>
     patchRequest(`/v1/leaves/${id}/reject`, note ? { note } : {}),
-  cancel: (id: string) => patchRequest(`/v1/leaves/${id}/cancel`, {}),
   delete: (id: string) => deleteRequest(`/v1/leaves/${id}`),
 };

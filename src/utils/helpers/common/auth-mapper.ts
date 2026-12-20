@@ -56,6 +56,9 @@ export function normalizeAuthSession(data: unknown): AuthSession {
   const rolesRaw = Array.isArray(payload.roles) ? payload.roles : [];
   const firstRole = rolesRaw[0] ?? payload.role;
   const role = normalizeRole(firstRole, asString(user.fullName ? "" : ""));
+  const roles = (rolesRaw.length ? rolesRaw : firstRole ? [firstRole] : []).map(
+    (item) => normalizeRole(item),
+  );
   const isSuperAdmin = asBool(
     payload.superAdmin ?? payload.isSuperAdmin ?? payload.is_super_admin,
   );
@@ -82,6 +85,7 @@ export function normalizeAuthSession(data: unknown): AuthSession {
     fullName,
     status: (user.status as boolean | string) ?? true,
     role,
+    roles,
     currentRole: isSuperAdmin ? "Super Admin" : role.name,
     isSuperAdmin,
     isClient,
@@ -92,4 +96,39 @@ export function normalizeAuthSession(data: unknown): AuthSession {
     gender: asString(user.gender),
     phone: asString(user.phone),
   };
+}
+
+export function formatRoleName(name: string): string {
+  return name.replace(/_/g, " ").trim();
+}
+
+export function getAssignedRoles(
+  session:
+    | {
+        roles?: AuthRole[];
+        role?: AuthRole | string | null;
+        currentRole?: string;
+      }
+    | null
+    | undefined,
+): AuthRole[] {
+  if (Array.isArray(session?.roles) && session.roles.length) {
+    const seen = new Set<string>();
+    return session.roles.filter((item) => {
+      const key = (item?.id || item?.name || "").toLowerCase();
+      if (!item?.name || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }
+
+  if (session?.role && typeof session.role === "object" && session.role.name) {
+    return [session.role];
+  }
+
+  const fallbackName =
+    (typeof session?.role === "string" && session.role) ||
+    session?.currentRole ||
+    "";
+  return fallbackName ? [normalizeRole(fallbackName, fallbackName)] : [];
 }

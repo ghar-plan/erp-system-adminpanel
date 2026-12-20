@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useEffect, useMemo, useState } from "react";
+import { Controller, useForm } from "react-hook-form";
 import { Eye, Plus, X } from "lucide-react";
 import useLeaves from "./useHooks";
 import useEmployees from "../employees/useHooks";
@@ -25,6 +25,11 @@ import {
   loadListFilters,
   saveListFilters,
 } from "@/utils/helpers/common/list-filters-storage";
+import LeaveDatePicker, {
+  eachDate,
+  rangeHasBlockedDate,
+  todayDateKey,
+} from "./LeaveDatePicker";
 
 function statusLabel(status?: string) {
   return status ? status.charAt(0).toUpperCase() + status.slice(1) : "--";
@@ -61,7 +66,7 @@ export default function LeavesPage() {
   const canManage = hasPermission(PERMISSIONS.LEAVE_READ_ALL);
   const canApprove = hasPermission(PERMISSIONS.LEAVE_APPROVE);
   const canReject = hasPermission(PERMISSIONS.LEAVE_REJECT);
-  const { applyLeave, getMyLeaves, getMyQuota, getAllLeaves, approveLeave, rejectLeave, cancelLeave } =
+  const { applyLeave, getMyLeaves, getMyQuota, getAllLeaves, approveLeave, rejectLeave } =
     useLeaves();
   const { getAllEmployees } = useEmployees();
 
@@ -121,6 +126,7 @@ export default function LeavesPage() {
   const [reviewNote, setReviewNote] = useState("");
   const [reviewingAction, setReviewingAction] = useState<"approve" | "reject" | null>(null);
   const [leaveQuota, setLeaveQuota] = useState<LeaveQuotaSummary | null>(null);
+  const [blockedLeaveRows, setBlockedLeaveRows] = useState<LeaveRequest[]>([]);
 
   const {
     register,
@@ -128,15 +134,34 @@ export default function LeavesPage() {
     reset,
     watch,
     setValue,
+    control,
     formState: { errors, isSubmitting },
   } = useForm<LeaveForm>({
     defaultValues: { startDate: "", endDate: "", leaveType: "casual", reason: "" },
   });
   const selectedLeaveType = watch("leaveType");
   const selectedStartDate = watch("startDate");
+  const selectedEndDate = watch("endDate");
+  const today = todayDateKey();
+  const blockedDates = useMemo(() => {
+    const dates = new Set<string>();
+    for (const row of blockedLeaveRows) {
+      if (row.status !== "pending" && row.status !== "approved") continue;
+      const start = String(row.startDate).slice(0, 10);
+      const end = String(row.endDate).slice(0, 10);
+      for (const date of eachDate(start, end)) {
+        dates.add(date);
+      }
+    }
+    return dates;
+  }, [blockedLeaveRows]);
 
   const refreshMine = (page = myPage, limit = myLimit) => {
     getMyLeaves(setMyRows, { limit, offset: (page - 1) * limit }, setMyTotal);
+  };
+
+  const refreshBlockedDates = () => {
+    getMyLeaves(setBlockedLeaveRows, { limit: 100, offset: 0 });
   };
 
   const fetchAll = (
@@ -158,6 +183,7 @@ export default function LeavesPage() {
   useEffect(() => {
     if (!isSuperAdmin) {
       refreshMine(myPage, myLimit);
+      refreshBlockedDates();
       getMyQuota(setLeaveQuota);
     }
     if (canManage || canApprove || canReject) {
@@ -173,15 +199,23 @@ export default function LeavesPage() {
   }, [selectedLeaveType, selectedStartDate, setValue]);
 
   const onApply = async (form: LeaveForm) => {
+    const endDate = form.leaveType === "half_day" ? form.startDate : form.endDate;
+    if (form.startDate < today || endDate < today) {
+      return;
+    }
+    if (rangeHasBlockedDate(form.startDate, endDate, blockedDates)) {
+      return;
+    }
     const created = await applyLeave({
       startDate: form.startDate,
-      endDate: form.leaveType === "half_day" ? form.startDate : form.endDate,
+      endDate,
       leaveType: form.leaveType,
       reason: form.reason.trim(),
     });
     if (created) {
       reset({ startDate: "", endDate: "", leaveType: "casual", reason: "" });
       refreshMine(1, myLimit);
+      refreshBlockedDates();
       getMyQuota(setLeaveQuota);
       setMyPage(1);
     }
@@ -264,20 +298,54 @@ export default function LeavesPage() {
           <div className="grid gap-4 md:grid-cols-2">
             <div>
               <label className="mb-2 block ui-form-label">Start date <span className="text-red-500">*</span></label>
-              <input type="date" className="common-input" {...register("startDate", { required: "Start date is required" })} />
+              <Controller
+                name="startDate"
+                control={control}
+                rules={{ required: "Start date is required" }}
+                render={({ field }) => (
+                  <LeaveDatePicker
+                    value={field.value}
+                    blockedDates={blockedDates}
+                    minDate={today}
+                    onChange={(next) => {
+                      field.onChange(next);
+                      if (
+                        selectedLeaveType === "half_day" ||
+                        !selectedEndDate ||
+                        selectedEndDate < next ||
+                        rangeHasBlockedDate(next, selectedEndDate, blockedDates)
+                      ) {
+                        setValue("endDate", selectedLeaveType === "half_day" ? next : "");
+                      }
+                    }}
+                  />
+                )}
+              />
               {errors.startDate && <p className="mt-1.5 text-xs text-red-500 font-semibold">{errors.startDate.message}</p>}
             </div>
             <div>
               <label className="mb-2 block ui-form-label">End date <span className="text-red-500">*</span></label>
-              <input
-                type="date"
-                className="common-input"
-                disabled={selectedLeaveType === "half_day"}
-                {...register("endDate", { required: "End date is required" })}
+              <Controller
+                name="endDate"
+                control={control}
+                rules={{ required: "End date is required" }}
+                render={({ field }) => (
+                  <LeaveDatePicker
+                    value={field.value}
+                    blockedDates={blockedDates}
+                    minDate={selectedStartDate || today}
+                    rangeStart={selectedStartDate || undefined}
+                    disabled={selectedLeaveType === "half_day"}
+                    onChange={field.onChange}
+                  />
+                )}
               />
               {errors.endDate && <p className="mt-1.5 text-xs text-red-500 font-semibold">{errors.endDate.message}</p>}
             </div>
           </div>
+          <p className="text-xs text-muted-foreground">
+            Past dates, and dates already used by a pending or approved leave request, cannot be selected.
+          </p>
           <div>
             <label className="mb-2 block ui-form-label">Reason <span className="text-red-500">*</span></label>
             <textarea
@@ -309,14 +377,7 @@ export default function LeavesPage() {
               page={myPage}
               limit={myLimit}
               showEmployee={false}
-              canCancel
               onView={openLeaveView}
-              onCancel={async (id) => {
-                if (await cancelLeave(id)) {
-                  refreshMine();
-                  getMyQuota(setLeaveQuota);
-                }
-              }}
             />
           ) : (
             <DataNotFound show={true} />
@@ -543,17 +604,13 @@ function LeaveTable({
   page,
   limit,
   showEmployee,
-  canCancel,
   onView,
-  onCancel,
 }: {
   rows: LeaveRequest[];
   page: number;
   limit: number;
   showEmployee: boolean;
-  canCancel?: boolean;
   onView?: (row: LeaveRequest) => void;
-  onCancel?: (id: string) => void;
 }) {
   return (
     <div className="bg-card rounded-xl border border-border-main overflow-hidden shadow-xs">
@@ -594,11 +651,6 @@ function LeaveTable({
                         onClick={() => onView(row)}
                       >
                         <Eye size={16} />
-                      </button>
-                    ) : null}
-                    {canCancel && row.status === "pending" ? (
-                      <button type="button" className="text-xs font-semibold text-muted-foreground hover:text-foreground cursor-pointer" onClick={() => onCancel?.(row.id)}>
-                        Cancel
                       </button>
                     ) : null}
                   </div>

@@ -95,23 +95,6 @@ const useLeaves = () => {
     return false;
   };
 
-  const cancelLeave = async (id: string) => {
-    const result = await confirmationPopup(
-      "Cancel leave request",
-      "This pending leave request will be cancelled.",
-    );
-    if (!result.isConfirmed) return false;
-    const response = await Leaves_APIS.cancel(id);
-    if (response?.status) {
-      successToaster(response.message || "Leave request cancelled");
-      return true;
-    }
-    if (!response?.toasted) {
-      errorToaster(response?.message || "Failed to cancel leave");
-    }
-    return false;
-  };
-
   const deleteLeave = async (id: string, callback?: Function) => {
     const result = await confirmationPopup(
       "Delete leave request",
@@ -138,7 +121,6 @@ const useLeaves = () => {
     getAllLeaves,
     approveLeave,
     rejectLeave,
-    cancelLeave,
     deleteLeave,
   };
 };
