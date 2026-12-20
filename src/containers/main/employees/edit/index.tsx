@@ -1,14 +1,17 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Controller, useForm } from "react-hook-form";
-import { ArrowLeft, MapPin, Save } from "lucide-react";
+import { ArrowLeft, MapPin, Save, Shield } from "lucide-react";
 import { siteRoutes } from "@/utils/helpers/enums/routes.enum";
 import { OFFICE_LOCATION } from "@/utils/helpers/constants";
 import useEmployees from "../useHooks";
 import useProjects from "../../projects/useHooks";
 import { validatePakistanMobile } from "@/utils/helpers/common/phone";
 import PakistanPhoneInput from "@/components/ui/PakistanPhoneInput";
-import type { EmployeeType } from "@/utils/helpers/models/employees/employee.dto";
+import type { Employee, EmployeeType } from "@/utils/helpers/models/employees/employee.dto";
+import { usePermissions } from "@/hooks/usePermissions";
+import { PERMISSIONS } from "@/utils/helpers/permissions/permission-constants";
+import AssignRolesModal from "../AssignRolesModal";
 
 type LocationMode = "office" | "custom";
 
@@ -39,8 +42,12 @@ export default function EmployeesEdit() {
   const navigate = useNavigate();
   const { getEmployeeById, updateEmployee } = useEmployees();
   const { getAllProjects } = useProjects();
+  const { hasPermission } = usePermissions();
+  const canManageRoles = hasPermission(PERMISSIONS.ROLES_MANAGE);
   const [projects, setProjects] = useState<any[]>([]);
   const [locationMode, setLocationMode] = useState<LocationMode>("custom");
+  const [employee, setEmployee] = useState<Employee | null>(null);
+  const [assigningRoles, setAssigningRoles] = useState(false);
 
   const {
     register,
@@ -64,6 +71,7 @@ export default function EmployeesEdit() {
   useEffect(() => {
     if (!id) return;
     getEmployeeById(id, (employee: any) => {
+      setEmployee(employee);
       const matchesOffice =
         isSameCoord(employee.lat, OFFICE_LOCATION.lat) &&
         isSameCoord(employee.lng, OFFICE_LOCATION.lng);
@@ -145,6 +153,16 @@ export default function EmployeesEdit() {
           </button>
           <h1 className="text-2xl text-foreground font-bold">Edit Employee</h1>
         </div>
+        {canManageRoles && employee ? (
+          <button
+            type="button"
+            onClick={() => setAssigningRoles(true)}
+            className="flex h-10 px-5 items-center justify-center gap-2 rounded-md border border-border-main bg-card hover:bg-muted-foreground/5 font-semibold text-foreground text-sm transition-all cursor-pointer"
+          >
+            <Shield size={16} />
+            Assign Roles
+          </button>
+        ) : null}
       </div>
 
       <form onSubmit={handleSubmit(onSubmit)} className="mt-8 w-full space-y-6 animate-slide-up" noValidate>
@@ -400,6 +418,11 @@ export default function EmployeesEdit() {
           </button>
         </div>
       </form>
+      <AssignRolesModal
+        employee={assigningRoles ? employee : null}
+        onClose={() => setAssigningRoles(false)}
+        onSaved={() => id && getEmployeeById(id, setEmployee)}
+      />
     </div>
   );
 }

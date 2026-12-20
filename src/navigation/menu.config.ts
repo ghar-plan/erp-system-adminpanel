@@ -324,12 +324,6 @@ export const menuConfig: MenuGroup[] = [
         icon: "employees",
         permission: PERMISSIONS.EMPLOYEE_READ,
       },
-      {
-        title: "Internal Users",
-        path: siteRoutes.users,
-        icon: "users",
-        permission: PERMISSIONS.USERS_READ,
-      },
     ],
   },
   {

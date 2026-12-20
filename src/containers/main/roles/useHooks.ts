@@ -39,10 +39,11 @@ const useRoles = () => {
         }));
       setList(rows);
       setTotal(response.total ?? rows.length);
-      return;
+      return rows;
     }
     setList([]);
     setTotal(0);
+    return [];
   };
 
   const getRoleDetail = async (

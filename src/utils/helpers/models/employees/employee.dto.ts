@@ -32,4 +32,9 @@ export interface Employee {
     email?: string;
     status?: boolean;
   };
+  assignedRoles?: Array<{
+    id: string;
+    name: string;
+    status?: boolean;
+  }>;
 }

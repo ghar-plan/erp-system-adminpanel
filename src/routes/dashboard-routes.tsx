@@ -31,8 +31,6 @@ import ClientContractCreate from "@/containers/main/client-contracts/create";
 import ClientContractEdit from "@/containers/main/client-contracts/edit";
 import RolesListing from "@/containers/main/roles/listing";
 import RoleEdit from "@/containers/main/roles/edit";
-import UsersListing from "@/containers/main/users/listing";
-import UsersCreate from "@/containers/main/users/create";
 import ClientsListing from "@/containers/main/clients/listing";
 import ClientsView from "@/containers/main/clients/view";
 import PermissionsListing from "@/containers/main/permissions/listing";
@@ -303,11 +301,11 @@ const DashboardRoutes = () => {
         />
         <Route
           path={siteRoutes.users}
-          element={guard(<UsersListing />, PERMISSIONS.USERS_READ)}
+          element={<Navigate to={siteRoutes.employees} replace />}
         />
         <Route
           path={siteRoutes.usersCreate}
-          element={guard(<UsersCreate />, PERMISSIONS.USERS_CREATE)}
+          element={<Navigate to={siteRoutes.employees} replace />}
         />
         <Route
           path={siteRoutes.clients}

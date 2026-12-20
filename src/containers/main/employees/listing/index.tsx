@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Eye, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { Eye, Pencil, Plus, Search, Shield, Trash2 } from "lucide-react";
 import useEmployees from "../useHooks";
 import { Employee } from "@/utils/helpers/models/employees/employee.dto";
 import Pagination from "@/components/particles/table/pagination";
@@ -11,6 +11,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import useStore from "@/hooks/useStore";
 import { PERMISSIONS } from "@/utils/helpers/permissions/permission-constants";
 import { siteRoutes } from "@/utils/helpers/enums/routes.enum";
+import AssignRolesModal from "../AssignRolesModal";
 import {
   EMPLOYEES_FILTERS_KEY,
   loadListFilters,
@@ -26,8 +27,10 @@ export default function EmployeesListing() {
   const canView = hasPermission(PERMISSIONS.EMPLOYEE_READ);
   const canUpdate = hasPermission(PERMISSIONS.EMPLOYEE_UPDATE);
   const canDelete = hasPermission(PERMISSIONS.EMPLOYEE_DELETE);
-  const showActions = canView || canUpdate || canDelete;
+  const canManageRoles = hasPermission(PERMISSIONS.ROLES_MANAGE);
+  const showActions = canView || canUpdate || canDelete || canManageRoles;
   const [employees, setEmployees] = useState<Employee[]>([]);
+  const [viewing, setViewing] = useState<Employee | null>(null);
   const [totalElements, setTotalElements] = useState(0);
   const savedFilters = loadListFilters(EMPLOYEES_FILTERS_KEY, {
     search: "",
@@ -83,6 +86,14 @@ export default function EmployeesListing() {
     fetchEmployees(filters);
   }, []);
 
+  const openRolesModal = (employee: Employee) => {
+    setViewing(employee);
+  };
+
+  const closeRolesModal = () => {
+    setViewing(null);
+  };
+
   const handleApplyFilters = () => {
     const next = {
       ...filters,
@@ -117,6 +128,7 @@ export default function EmployeesListing() {
     "Designation",
     "Project / Salary",
     "Mobile",
+    "Roles",
     "Status",
     ...(showActions ? ["Actions"] : []),
   ];
@@ -243,6 +255,31 @@ export default function EmployeesListing() {
                         )}
                       </td>
                       <td className="table-td">{employee.mobileNumber || "--"}</td>
+                      <td className="px-6 py-4">
+                        {(employee.assignedRoles || []).length ? (
+                          <div className="flex flex-wrap gap-1.5">
+                            {(employee.assignedRoles || []).slice(0, 2).map((role) => (
+                              <span
+                                key={role.id || role.name}
+                                className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-semibold ${
+                                  role.status === false
+                                    ? "border-border-main bg-muted-foreground/10 text-muted-foreground"
+                                    : "border-primary/20 bg-primary/10 text-primary"
+                                }`}
+                              >
+                                {role.name}
+                              </span>
+                            ))}
+                            {(employee.assignedRoles || []).length > 2 ? (
+                              <span className="inline-flex items-center rounded-full border border-border-main bg-muted-foreground/10 px-2.5 py-1 text-xs font-semibold text-muted-foreground">
+                                +{(employee.assignedRoles || []).length - 2}
+                              </span>
+                            ) : null}
+                          </div>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">Employee only</span>
+                        )}
+                      </td>
                       <td className="table-td">
                         <button
                           type="button"
@@ -295,6 +332,16 @@ export default function EmployeesListing() {
                                 <Eye size={16} />
                               </Link>
                             ) : null}
+                            {canManageRoles ? (
+                              <button
+                                type="button"
+                                onClick={() => openRolesModal(employee)}
+                                className="btn-action-edit"
+                                title="Assign Roles"
+                              >
+                                <Shield size={16} />
+                              </button>
+                            ) : null}
                             {canUpdate ? (
                               <button
                                 type="button"
@@ -340,6 +387,11 @@ export default function EmployeesListing() {
           />
         )}
       </div>
+      <AssignRolesModal
+        employee={viewing}
+        onClose={closeRolesModal}
+        onSaved={() => fetchEmployees(filters)}
+      />
     </div>
   );
 }

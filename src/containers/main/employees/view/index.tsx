@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import ActivityHistory from "@/components/activity/ActivityHistory";
-import { CalendarDays, Clock, MapPin, Pencil, Phone, User } from "lucide-react";
+import { CalendarDays, Clock, MapPin, Pencil, Phone, Shield, User } from "lucide-react";
 import { IoArrowBackOutline } from "react-icons/io5";
 import useEmployees from "../useHooks";
 import { Employee } from "@/utils/helpers/models/employees/employee.dto";
 import { Can } from "@/components/auth/Can";
+import { usePermissions } from "@/hooks/usePermissions";
 import { PERMISSIONS } from "@/utils/helpers/permissions/permission-constants";
+import AssignRolesModal from "../AssignRolesModal";
 import { siteRoutes } from "@/utils/helpers/enums/routes.enum";
 import Pagination from "@/components/particles/table/pagination";
 import DataNotFound from "@/components/particles/table/data-not-found";
@@ -63,7 +65,10 @@ export default function EmployeesView() {
   const navigate = useNavigate();
   const { getEmployeeById, getEmployeeAttendance, getEmployeeLeaves } = useEmployees();
   const { getEmployeeQuota } = useLeaves();
+  const { hasPermission } = usePermissions();
+  const canManageRoles = hasPermission(PERMISSIONS.ROLES_MANAGE);
   const [employee, setEmployee] = useState<Employee | null>(null);
+  const [assigningRoles, setAssigningRoles] = useState(false);
   const [leaveQuota, setLeaveQuota] = useState<LeaveQuotaSummary | null>(null);
 
   const employeeViewFiltersKey = `${EMPLOYEE_VIEW_FILTERS_KEY}.${id || "unknown"}`;
@@ -209,6 +214,12 @@ export default function EmployeesView() {
     { label: "Medical leave quota", value: `${Number(employee.medicalLeaveQuota) || 0} days` },
     { label: "Emergency leave quota", value: `${Number(employee.emergencyLeaveQuota) || 0} days` },
     { label: "Half day leave quota", value: `${Number(employee.halfDayLeaveQuota) || 0}` },
+    {
+      label: "Assigned roles",
+      value: (employee.assignedRoles || []).length
+        ? (employee.assignedRoles || []).map((role) => role.name).join(", ")
+        : "Employee only",
+    },
   ];
 
   return (
@@ -228,15 +239,27 @@ export default function EmployeesView() {
             <p className="text-sm text-muted-foreground">{employee.designation}</p>
           </div>
         </div>
-        <Can permission={PERMISSIONS.EMPLOYEE_UPDATE}>
-          <Link
-            to={`/employees/edit/${employee.id}`}
-            className="flex h-10 px-5 items-center justify-center gap-2 rounded-md bg-primary hover:opacity-95 font-semibold text-white text-sm transition-all cursor-pointer shadow-sm"
-          >
-            <Pencil size={16} />
-            Edit Employee
-          </Link>
-        </Can>
+        <div className="flex items-center gap-2 flex-wrap">
+          {canManageRoles ? (
+            <button
+              type="button"
+              onClick={() => setAssigningRoles(true)}
+              className="flex h-10 px-5 items-center justify-center gap-2 rounded-md border border-border-main bg-card hover:bg-muted-foreground/5 font-semibold text-foreground text-sm transition-all cursor-pointer"
+            >
+              <Shield size={16} />
+              Assign Roles
+            </button>
+          ) : null}
+          <Can permission={PERMISSIONS.EMPLOYEE_UPDATE}>
+            <Link
+              to={`/employees/edit/${employee.id}`}
+              className="flex h-10 px-5 items-center justify-center gap-2 rounded-md bg-primary hover:opacity-95 font-semibold text-white text-sm transition-all cursor-pointer shadow-sm"
+            >
+              <Pencil size={16} />
+              Edit Employee
+            </Link>
+          </Can>
+        </div>
       </div>
       <hr className="border-border-main" />
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -537,6 +560,11 @@ export default function EmployeesView() {
         )}
       </div>
       <ActivityHistory entityId={id} />
+      <AssignRolesModal
+        employee={assigningRoles ? employee : null}
+        onClose={() => setAssigningRoles(false)}
+        onSaved={() => id && getEmployeeById(id, setEmployee)}
+      />
     </div>
   );
 }
