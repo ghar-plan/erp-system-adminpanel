@@ -37,8 +37,6 @@ export default function EmployeesListing() {
     searchVal: "",
     status: "",
     statusVal: "",
-    employeeType: "",
-    typeVal: "",
     page: 1,
     limit: 10,
   });
@@ -48,13 +46,9 @@ export default function EmployeesListing() {
   const [statusVal, setStatusVal] = useState(
     String(savedFilters.statusVal || savedFilters.status || ""),
   );
-  const [typeVal, setTypeVal] = useState(
-    String(savedFilters.typeVal || savedFilters.employeeType || ""),
-  );
   const [filters, setFilters] = useState({
     search: String(savedFilters.search || ""),
     status: String(savedFilters.status || ""),
-    employeeType: String(savedFilters.employeeType || ""),
     page: Number(savedFilters.page) || 1,
     limit: Number(savedFilters.limit) || 10,
   });
@@ -64,9 +58,8 @@ export default function EmployeesListing() {
       ...filters,
       searchVal,
       statusVal,
-      typeVal,
     });
-  }, [filters, searchVal, statusVal, typeVal]);
+  }, [filters, searchVal, statusVal]);
 
   const fetchEmployees = (current = filters) => {
     getEmployees(
@@ -76,7 +69,6 @@ export default function EmployeesListing() {
         offset: (current.page - 1) * current.limit,
         ...(current.search ? { search: current.search } : {}),
         ...(current.status ? { status: current.status } : {}),
-        ...(current.employeeType ? { employeeType: current.employeeType } : {}),
       },
       setTotalElements,
     );
@@ -99,7 +91,6 @@ export default function EmployeesListing() {
       ...filters,
       search: searchVal,
       status: statusVal,
-      employeeType: typeVal,
       page: 1,
     };
     setFilters(next);
@@ -109,8 +100,7 @@ export default function EmployeesListing() {
   const handleResetFilters = () => {
     setSearchVal("");
     setStatusVal("");
-    setTypeVal("");
-    const next = { search: "", status: "", employeeType: "", page: 1, limit: filters.limit };
+    const next = { search: "", status: "", page: 1, limit: filters.limit };
     setFilters(next);
     fetchEmployees(next);
   };
@@ -124,7 +114,7 @@ export default function EmployeesListing() {
   const columns = [
     "Sr No.",
     "Name",
-    "Type",
+    "Email",
     "Designation",
     "Project / Salary",
     "Mobile",
@@ -169,18 +159,6 @@ export default function EmployeesListing() {
               className="common-input pl-10 pr-4 text-sm h-10 w-full"
             />
           </div>
-        </div>
-        <div className="flex flex-col items-start gap-1 w-full sm:w-auto flex-1 sm:flex-initial min-w-[170px]">
-          <label className="text-xs text-foreground font-medium">Type</label>
-          <select
-            value={typeVal}
-            onChange={(e) => setTypeVal(e.target.value)}
-            className="common-input text-sm h-10 w-full sm:w-44"
-          >
-            <option value="">All</option>
-            <option value="Permanent">Permanent</option>
-            <option value="Temporary">Temporary</option>
-          </select>
         </div>
         <div className="flex flex-col items-start gap-1 w-full sm:w-auto flex-1 sm:flex-initial min-w-[170px]">
           <label className="text-xs text-foreground font-medium">Status</label>
@@ -228,17 +206,7 @@ export default function EmployeesListing() {
                         {(filters.page - 1) * filters.limit + index + 1}
                       </td>
                       <td className="table-td font-semibold">{employee.name || "--"}</td>
-                      <td className="table-td">
-                        <span
-                          className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-semibold ${
-                            employee.employeeType === "Temporary"
-                              ? "border-warning-text/20 bg-warning-bg text-warning-text"
-                              : "border-info-text/20 bg-info-bg text-info-text"
-                          }`}
-                        >
-                          {employee.employeeType || "Permanent"}
-                        </span>
-                      </td>
+                      <td className="table-td">{employee.email || employee.user?.email || "--"}</td>
                       <td className="table-td">{employee.designation || "--"}</td>
                       <td className="table-td">
                         {employee.employeeType === "Temporary" ? (
