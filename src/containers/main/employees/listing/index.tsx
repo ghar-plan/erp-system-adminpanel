@@ -223,13 +223,13 @@ export default function EmployeesListing() {
                         )}
                       </td>
                       <td className="table-td">{employee.mobileNumber || "--"}</td>
-                      <td className="px-6 py-4">
+                      <td className="px-6 py-4 align-middle min-w-[240px]">
                         {(employee.assignedRoles || []).length ? (
-                          <div className="flex flex-wrap gap-1.5">
-                            {(employee.assignedRoles || []).slice(0, 2).map((role) => (
+                          <div className="flex flex-col items-start gap-1.5">
+                            {(employee.assignedRoles || []).map((role) => (
                               <span
                                 key={role.id || role.name}
-                                className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-semibold ${
+                                className={`inline-flex max-w-full items-center rounded-md border px-2.5 py-1 text-xs font-semibold leading-4 whitespace-nowrap ${
                                   role.status === false
                                     ? "border-border-main bg-muted-foreground/10 text-muted-foreground"
                                     : "border-primary/20 bg-primary/10 text-primary"
@@ -238,14 +238,11 @@ export default function EmployeesListing() {
                                 {role.name}
                               </span>
                             ))}
-                            {(employee.assignedRoles || []).length > 2 ? (
-                              <span className="inline-flex items-center rounded-full border border-border-main bg-muted-foreground/10 px-2.5 py-1 text-xs font-semibold text-muted-foreground">
-                                +{(employee.assignedRoles || []).length - 2}
-                              </span>
-                            ) : null}
                           </div>
                         ) : (
-                          <span className="text-xs text-muted-foreground">Employee only</span>
+                          <span className="inline-flex items-center rounded-md border border-border-main bg-muted-foreground/10 px-2.5 py-1 text-xs font-semibold text-muted-foreground whitespace-nowrap">
+                            Employee only
+                          </span>
                         )}
                       </td>
                       <td className="table-td">
