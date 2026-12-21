@@ -42,6 +42,7 @@ import {
   CUSTOMER_LEDGER_FILTERS_KEY,
   CUSTOMER_LEDGER_TAB_KEY,
   loadListFilters,
+  resolveRestoredPage,
   saveListFilters,
 } from "@/utils/helpers/common/list-filters-storage";
 
@@ -265,7 +266,15 @@ export default function CustomerLedger() {
           sourceFromUrl || String(saved.sourcePayment || "");
         const nextStart = String(saved.startDate || "");
         const nextEnd = String(saved.endDate || "");
-        const nextPage = fromUrl || sourceFromUrl ? 1 : Number(saved.page) || 1;
+        const nextPage = resolveRestoredPage(
+          searchParams,
+          ["customerTypeId", "sourcePayment"],
+          saved,
+          {
+            customerTypeId: fromUrl || "",
+            sourcePayment: sourceFromUrl,
+          },
+        );
         const nextLimit = Number(saved.limit) || limit;
         setDraftCustomerTypeId(urlMatch);
         setDraftSourcePayment(nextSource);

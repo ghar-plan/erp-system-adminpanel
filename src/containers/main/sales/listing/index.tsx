@@ -41,6 +41,7 @@ import {
   SALES_FILTERS_KEY,
   hasUrlFilterParams,
   loadListFilters,
+  resolveRestoredPage,
   saveListFilters,
 } from "@/utils/helpers/common/list-filters-storage";
 
@@ -137,17 +138,23 @@ const resolveSalesState = (searchParams: URLSearchParams) => {
   if (hasUrlFilterParams(searchParams, SALES_URL_KEYS)) {
     const fromUrl = filtersFromSearchParams(searchParams);
     const search = searchParams.get("search") || String(saved.search || "");
+    const viewMode = resolveSalesViewMode(
+      searchParams.get("view") || saved.viewMode,
+    );
     return {
       filters: {
         ...fromUrl,
         search,
-        page: 1,
+        page: resolveRestoredPage(
+          searchParams,
+          SALES_URL_KEYS,
+          { ...saved, view: saved.viewMode },
+          { ...fromUrl, search, view: searchParams.get("view") || "" },
+        ),
         limit: Number(saved.limit) || 10,
       },
       searchVal: search,
-      viewMode: resolveSalesViewMode(
-        searchParams.get("view") || saved.viewMode,
-      ),
+      viewMode,
     };
   }
   const search = String(saved.searchVal || saved.search || "");

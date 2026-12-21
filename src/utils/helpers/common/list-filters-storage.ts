@@ -28,6 +28,51 @@ export function hasUrlFilterParams(
   });
 }
 
+export function readSavedPage(
+  saved: { page?: unknown } | null | undefined,
+  fallback = 1,
+): number {
+  const page = Number(saved?.page);
+  if (!Number.isFinite(page) || page < 1) return fallback;
+  return Math.floor(page);
+}
+
+function normalizeFilterValue(value: unknown, key: string): string {
+  if (key === "outstandingOnly") {
+    return value === true || value === "true" || value === "1" ? "true" : "";
+  }
+  if (typeof value === "boolean") return value ? "true" : "";
+  return String(value ?? "").trim();
+}
+
+export function resolveRestoredPage(
+  searchParams: URLSearchParams,
+  keys: string[],
+  saved: Record<string, unknown>,
+  urlFilters: Record<string, unknown> = {},
+): number {
+  const savedPage = readSavedPage(saved);
+  if (!hasUrlFilterParams(searchParams, keys)) {
+    return savedPage;
+  }
+
+  const specifiedKeys = keys.filter((key) => {
+    const value = searchParams.get(key);
+    return value !== null && value !== "";
+  });
+
+  const matches = specifiedKeys.every((key) => {
+    const urlValue =
+      urlFilters[key] !== undefined ? urlFilters[key] : searchParams.get(key);
+    return (
+      normalizeFilterValue(urlValue, key) ===
+      normalizeFilterValue(saved[key], key)
+    );
+  });
+
+  return matches ? savedPage : 1;
+}
+
 export const CONSTRUCTION_CASHFLOW_FILTERS_KEY =
   "erp.construction.cashflow.filters";
 export const CONSTRUCTION_PROJECT_FILTERS_KEY =

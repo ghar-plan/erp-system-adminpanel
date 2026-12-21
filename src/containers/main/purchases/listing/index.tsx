@@ -32,6 +32,7 @@ import {
   PURCHASES_FILTERS_KEY,
   hasUrlFilterParams,
   loadListFilters,
+  resolveRestoredPage,
   saveListFilters,
 } from "@/utils/helpers/common/list-filters-storage";
 
@@ -76,17 +77,25 @@ const resolvePurchaseState = (searchParams: URLSearchParams) => {
   });
   if (hasUrlFilterParams(searchParams, PURCHASE_URL_KEYS)) {
     const search = searchParams.get("search") || String(saved.search || "");
+    const urlFilters = {
+      status: searchParams.get("status") || "",
+      brandId: searchParams.get("brandId") || "",
+      supplierName: searchParams.get("supplierName") || "",
+      startDate: searchParams.get("startDate") || "",
+      endDate: searchParams.get("endDate") || "",
+      sourcePayment: searchParams.get("sourcePayment") || "",
+      search,
+    };
     return {
       filters: {
         ...emptyFilters,
-        status: searchParams.get("status") || "",
-        brandId: searchParams.get("brandId") || "",
-        supplierName: searchParams.get("supplierName") || "",
-        startDate: searchParams.get("startDate") || "",
-        endDate: searchParams.get("endDate") || "",
-        sourcePayment: searchParams.get("sourcePayment") || "",
-        search,
-        page: 1,
+        ...urlFilters,
+        page: resolveRestoredPage(
+          searchParams,
+          PURCHASE_URL_KEYS,
+          saved,
+          urlFilters,
+        ),
         limit: Number(saved.limit) || 10,
       },
       searchVal: search,

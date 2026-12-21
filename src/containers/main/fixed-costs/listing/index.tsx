@@ -22,6 +22,7 @@ import {
   FIXED_COSTS_FILTERS_KEY,
   hasUrlFilterParams,
   loadListFilters,
+  resolveRestoredPage,
   saveListFilters,
 } from "@/utils/helpers/common/list-filters-storage";
 
@@ -54,15 +55,23 @@ const resolveFixedCostState = (searchParams: URLSearchParams) => {
   });
   if (hasUrlFilterParams(searchParams, FIXED_COST_URL_KEYS)) {
     const search = searchParams.get("search") || String(saved.search || "");
+    const urlFilters = {
+      startDate: searchParams.get("startDate") || "",
+      endDate: searchParams.get("endDate") || "",
+      category: searchParams.get("category") || "",
+      paymentType: searchParams.get("paymentType") || "",
+      search,
+    };
     return {
       filters: {
         ...emptyFilters,
-        startDate: searchParams.get("startDate") || "",
-        endDate: searchParams.get("endDate") || "",
-        category: searchParams.get("category") || "",
-        paymentType: searchParams.get("paymentType") || "",
-        search,
-        page: 1,
+        ...urlFilters,
+        page: resolveRestoredPage(
+          searchParams,
+          FIXED_COST_URL_KEYS,
+          saved,
+          urlFilters,
+        ),
         limit: Number(saved.limit) || 10,
       },
       searchVal: search,
