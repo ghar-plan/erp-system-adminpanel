@@ -65,30 +65,6 @@ const useProductPrices = () => {
     return {};
   };
 
-  /**
-   * After Gharplans recreates variants (new ids) on product/price update,
-   * remap ERP cost + history onto the current catalog variants.
-   */
-  const reconcilePrices = async (
-    skus: Array<{
-      productId: string;
-      variantId: string;
-      variantName?: string | null;
-    }>,
-  ): Promise<number> => {
-    if (!skus.length) return 0;
-    const response = await ProductPrices_APIS.reconcile(
-      skus.map((sku) => ({
-        productId: sku.productId,
-        variantId: sku.variantId,
-        variantName: sku.variantName,
-      })),
-    );
-    const { status = false, data = null } = response || {};
-    if (!status) return 0;
-    return Number((data as { remapped?: number })?.remapped || 0);
-  };
-
   /** Current ERP purchase/cost rate, or null when not configured. */
   const getCurrentRate = async (
     productId: string,
@@ -179,7 +155,6 @@ const useProductPrices = () => {
     getProducts,
     getAllProducts,
     getPriceMap,
-    reconcilePrices,
     getCurrentRate,
     getHistory,
     upsertPrice,

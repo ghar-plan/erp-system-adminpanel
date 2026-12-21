@@ -107,6 +107,9 @@ export default function PurchaseCreate() {
   const [catalogRatesBySku, setCatalogRatesBySku] = useState<
     Record<string, number | null | undefined>
   >({});
+  const [liveCatalogLineIds, setLiveCatalogLineIds] = useState<
+    Record<string, boolean>
+  >({});
   const [snapshotPayment, setSnapshotPayment] = useState<number | null>(null);
   const [snapshotItems, setSnapshotItems] = useState<
     Array<{ rate?: number | null; lineTotal?: number | null }>
@@ -261,6 +264,7 @@ export default function PurchaseCreate() {
   const ensureCatalogRate = async (
     productId: string,
     variantId: string = "",
+    variantName?: string | null,
   ) => {
     if (!productId || !canViewPurchasePrice) return;
     const key = skuMapKey(productId, variantId);
@@ -269,6 +273,7 @@ export default function PurchaseCreate() {
     const rate = await getCurrentRate(
       String(productId),
       normalizeVariantId(variantId),
+      variantName,
     );
     setCatalogRatesBySku((prev) => ({ ...prev, [key]: rate }));
   };
@@ -366,7 +371,7 @@ export default function PurchaseCreate() {
           touched[index] = !!line.expiryDate;
           if (line.productId) {
             ensureLifespan(line.productId, line.variantId);
-            ensureCatalogRate(line.productId, line.variantId);
+            ensureCatalogRate(line.productId, line.variantId, line.variantName);
           }
         });
         expiryTouchedRef.current = touched;
@@ -382,7 +387,7 @@ export default function PurchaseCreate() {
     items.forEach((line) => {
       const pid = String(line?.productId || "");
       if (!pid || line?.variantRequired) return;
-      ensureCatalogRate(pid, line?.variantId);
+      ensureCatalogRate(pid, line?.variantId, line?.variantName);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [items, canViewPurchasePrice]);
@@ -438,11 +443,13 @@ export default function PurchaseCreate() {
     setValue(`items.${index}.brandId`, value.brandId || "");
     setValue(`items.${index}.brandName`, value.brandName || "");
     setValue(`items.${index}.variantRequired`, !!value.requiresVariant);
-    expiryTouchedRef.current[index] = false;
-    loadedEditRef.current = false;
+    if (!value.preserveExistingRate) {
+      expiryTouchedRef.current[index] = false;
+      loadedEditRef.current = false;
+    }
     if (value.productId && !value.requiresVariant) {
       ensureLifespan(value.productId, variantId);
-      ensureCatalogRate(value.productId, variantId);
+      ensureCatalogRate(value.productId, variantId, value.variantName);
     }
   };
 
@@ -747,6 +754,17 @@ export default function PurchaseCreate() {
                         productName={line?.productName || ""}
                         variantId={line?.variantId || ""}
                         variantName={line?.variantName || null}
+                        preserveSnapshot={
+                          isEditMode &&
+                          !!pid &&
+                          !liveCatalogLineIds[field.id]
+                        }
+                        onRequestChange={() =>
+                          setLiveCatalogLineIds((prev) => ({
+                            ...prev,
+                            [field.id]: true,
+                          }))
+                        }
                         onChange={(value) =>
                           handleProductVariantChange(index, value)
                         }
@@ -769,6 +787,9 @@ export default function PurchaseCreate() {
                           validate: (v, formValues) =>
                             !formValues.items?.[index]?.variantRequired ||
                             !!v ||
+                            !!String(
+                              formValues.items?.[index]?.variantName || "",
+                            ).trim() ||
                             "Variant is required",
                         })}
                       />

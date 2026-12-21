@@ -31,6 +31,7 @@ import {
   groupSkusByProduct,
   skuMapKey,
   parseSkuMapKey,
+  normalizeVariantId,
 } from "@/utils/helpers/models/product-sku";
 import { formatSkuDetails } from "@/utils/helpers/models/product-sku-options";
 
@@ -222,6 +223,9 @@ export default function CustomerTypeCreate() {
 
   // Accumulated across pages so edits/prefills are never lost on pagination.
   const [rates, setRates] = useState<Record<string, string>>({});
+  const [savedPrices, setSavedPrices] = useState<CustomerTypeProductPrice[]>(
+    [],
+  );
   // Keyed by skuMapKey(productId, variantId).
   const [skuInfo, setSkuInfo] = useState<
     Record<
@@ -229,6 +233,12 @@ export default function CustomerTypeCreate() {
       { productId: string; productName: string; variantId: string; variantName: string | null }
     >
   >({});
+
+  const normalizeName = (value?: string | null) =>
+    String(value || "")
+      .trim()
+      .toLowerCase()
+      .replace(/\s+/g, " ");
 
   const fetchProductsPage = (page: number, search: string) => {
     setLoadingProducts(true);
@@ -255,6 +265,7 @@ export default function CustomerTypeCreate() {
   };
 
   const applySavedPrices = (data: CustomerTypeProductPrice[], replace = false) => {
+    setSavedPrices(data);
     setRates((prev) => {
       const next = replace ? {} : { ...prev };
       data.forEach((price) => {
@@ -290,6 +301,62 @@ export default function CustomerTypeCreate() {
     reloadSavedPrices(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, isEditMode]);
+
+  // Saved prices can still sit on a legacy product-level key or an old variant
+  // name after Gharplans recreates variant ids. Map those rates onto the
+  // current catalog SKUs so the edit screen does not show blank/0.
+  useEffect(() => {
+    if (!productsPage.length || !savedPrices.length) return;
+    setRates((prev) => {
+      const next = { ...prev };
+      let changed = false;
+      for (const sku of productsPage) {
+        if (next[sku.skuKey] !== undefined && next[sku.skuKey] !== "") continue;
+        const productPrices = savedPrices.filter(
+          (price) => String(price.productId) === String(sku.productId),
+        );
+        const exact = productPrices.find(
+          (price) =>
+            skuMapKey(price.productId, price.variantId) === sku.skuKey,
+        );
+        const byName = sku.variantName
+          ? productPrices.find(
+              (price) =>
+                normalizeName(price.variantName) ===
+                normalizeName(sku.variantName),
+            )
+          : null;
+        const productLevel = productPrices.find(
+          (price) => !normalizeVariantId(price.variantId),
+        );
+        const productSkus = productsPage.filter(
+          (item) => String(item.productId) === String(sku.productId),
+        );
+        const productLevelFitsSku = (() => {
+          if (!productLevel) return false;
+          if (productSkus.length === 1) return true;
+          const savedRate = Number(productLevel.rate);
+          if (!(savedRate > 0)) return false;
+          const ranked = productSkus
+            .map((item) => ({
+              skuKey: item.skuKey,
+              gap:
+                item.price != null && item.price > 0
+                  ? Math.abs(item.price - savedRate) / item.price
+                  : Number.POSITIVE_INFINITY,
+            }))
+            .sort((a, b) => a.gap - b.gap);
+          return ranked[0]?.skuKey === sku.skuKey && ranked[0].gap <= 0.5;
+        })();
+        const match =
+          exact || byName || (productLevelFitsSku ? productLevel : null);
+        if (!match) continue;
+        next[sku.skuKey] = String(match.rate);
+        changed = true;
+      }
+      return changed ? next : prev;
+    });
+  }, [productsPage, savedPrices]);
 
   useEffect(() => {
     if (!isEditMode || !id) return;

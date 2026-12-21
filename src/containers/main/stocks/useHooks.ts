@@ -24,9 +24,14 @@ const useStocks = () => {
   const getStockByProduct = async (
     productId: string,
     variantId: string = "",
+    variantName?: string | null,
   ): Promise<StockAvailability | null> => {
     if (!productId) return null;
-    const response = await Stocks_APIS.getByProduct(productId, variantId);
+    const response = await Stocks_APIS.getByProduct(
+      productId,
+      variantId,
+      variantName,
+    );
     const { status = false, data = null } = response || {};
     if (status && data) {
       return data as StockAvailability;

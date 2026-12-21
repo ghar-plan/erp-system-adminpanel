@@ -22,9 +22,15 @@ export const CustomerTypes_APIS = {
     getRequest(`/v1/customer-types/${id}/prices`, params),
   upsertPrices: (id: string, body: any) =>
     putRequest(`/v1/customer-types/${id}/prices`, body),
-  getProductRate: (id: string, productId: string, variantId?: string | null) =>
+  getProductRate: (
+    id: string,
+    productId: string,
+    variantId?: string | null,
+    variantName?: string | null,
+  ) =>
     getRequest(`/v1/customer-types/${id}/product-rate`, {
       productId,
       variantId: normalizeVariantId(variantId),
+      ...(variantName ? { variantName } : {}),
     }),
 };

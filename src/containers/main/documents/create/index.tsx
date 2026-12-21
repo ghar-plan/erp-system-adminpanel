@@ -594,6 +594,9 @@ export default function DocumentCreate({ type, documentId }: Props) {
                           validate: (v, formValues) =>
                             !formValues.items?.[index]?.variantRequired ||
                             !!v ||
+                            !!String(
+                              formValues.items?.[index]?.variantName || "",
+                            ).trim() ||
                             "Variant is required",
                         })}
                       />

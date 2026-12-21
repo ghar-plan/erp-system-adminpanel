@@ -99,7 +99,6 @@ export default function ProductPricesListing() {
     getProducts,
     getAllProducts,
     getPriceMap,
-    reconcilePrices,
     getHistory,
     upsertPrice,
     updateHistory,
@@ -208,10 +207,8 @@ export default function ProductPricesListing() {
     try {
       if (status === "all") {
         setFilteredGroupsCache(null);
-        let pageSkus: ProductSku[] = [];
         await getProducts(
           (skus: ProductSku[]) => {
-            pageSkus = skus;
             setProducts(skus);
           },
           {
@@ -221,20 +218,14 @@ export default function ProductPricesListing() {
           },
           setTotalElements,
         );
-        if (pageSkus.length) {
-          const remapped = await reconcilePrices(pageSkus);
-          if (remapped > 0 || !mapOverride) {
-            const map = await getPriceMap();
-            setPriceMap(map);
-          }
+        if (!mapOverride) {
+          const map = await getPriceMap();
+          setPriceMap(map);
         }
         return;
       }
 
       const { skus } = await getAllProducts(search ? { name: search } : {});
-      if (skus.length) {
-        await reconcilePrices(skus);
-      }
       const map = mapOverride || (await getPriceMap());
       if (!mapOverride) setPriceMap(map);
       const allGroups = groupSkusByProduct(skus).filter((group) => {
@@ -255,20 +246,13 @@ export default function ProductPricesListing() {
     const bootstrap = async () => {
       setLoading(true);
       try {
-        // Load catalog first so we can rematch ERP costs after Gharplans
-        // recreates variants (new ids) when Selling (GP) price is edited.
-        let pageSkus: ProductSku[] = [];
         await getProducts(
           (skus: ProductSku[]) => {
-            pageSkus = skus;
             setProducts(skus);
           },
           { limit, offset: 0 },
           setTotalElements,
         );
-        if (pageSkus.length) {
-          await reconcilePrices(pageSkus);
-        }
         const map = await getPriceMap();
         setPriceMap(map);
         await loadProducts(page, limit, appliedSearch, appliedStatus, map, {

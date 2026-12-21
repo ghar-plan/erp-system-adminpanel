@@ -16,6 +16,9 @@ import {
   skuMapKey,
 } from "@/utils/helpers/models/product-sku";
 import { Gharplans_APIS } from "@/libs/apis/gharplans.api";
+import { rematchSavedVariant } from "@/utils/helpers/models/variant-rematch";
+
+const SAVED_VARIANT_VALUE = "__saved_variant__";
 
 export type ProductVariantValue = {
   productId: string;
@@ -27,6 +30,8 @@ export type ProductVariantValue = {
   label: string;
   /** True when the product has multiple variants and none is picked yet. */
   requiresVariant?: boolean;
+  /** Auto-remap of a saved line. Keep the existing sale/purchase rate. */
+  preserveExistingRate?: boolean;
 };
 
 interface ProductVariantSelectProps {
@@ -40,6 +45,9 @@ interface ProductVariantSelectProps {
   disabled?: boolean;
   productPlaceholder?: string;
   variantPlaceholder?: string;
+  /** Keep the product and variant saved on an existing sale/purchase line. */
+  preserveSnapshot?: boolean;
+  onRequestChange?: () => void;
 }
 
 /**
@@ -57,6 +65,8 @@ export default function ProductVariantSelect({
   disabled = false,
   productPlaceholder = "Select a product",
   variantPlaceholder = "Select a variant",
+  preserveSnapshot = false,
+  onRequestChange,
 }: ProductVariantSelectProps) {
   const [productCache, setProductCache] = useState<Record<string, any>>({});
   const [loadingVariants, setLoadingVariants] = useState(false);
@@ -110,9 +120,26 @@ export default function ProductVariantSelect({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [productId]);
 
+  // Gharplans recreates variant ids and can also rename them. Rematch a stale
+  // saved variant when the new catalog row is clear, and keep the saved
+  // variant selected when the new row cannot be chosen without guessing.
+  useEffect(() => {
+    if (preserveSnapshot) return;
+    if (!productId || !selectedProduct || !skus.length) return;
+    const match = rematchSavedVariant(skus, variantId, variantName);
+    if (!match || match.variantId === normalizeVariantId(variantId)) return;
+    emitSku(
+      { id: productId, name: productName, ...selectedProduct },
+      match,
+      true,
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [productId, selectedProduct, skus, variantId, variantName]);
+
   const emitSku = (
     product: { id: string; name: string } & Record<string, any>,
     sku: ProductSku | null,
+    preserveExistingRate = false,
   ) => {
     const brand = extractProductBrand(product);
     if (!sku) {
@@ -135,6 +162,7 @@ export default function ProductVariantSelect({
       brandId: sku.brandId ?? brand.brandId,
       brandName: sku.brandName ?? brand.brandName,
       label: sku.label,
+      preserveExistingRate,
     });
   };
 
@@ -254,11 +282,89 @@ export default function ProductVariantSelect({
     skus.find((s) => s.skuKey === selectedVariantKey)?.label ||
     "";
 
+  const currentVariantId = normalizeVariantId(variantId);
+  const catalogHasSavedVariant = skus.some(
+    (sku) => sku.variantId === currentVariantId,
+  );
+  const savedVariantLabel = String(variantName || "").trim();
+  const keepSavedSelection =
+    !!productId &&
+    skus.length > 1 &&
+    !catalogHasSavedVariant &&
+    !!savedVariantLabel;
+  const savedSelectValue = currentVariantId || SAVED_VARIANT_VALUE;
+
   const showVariantSelect = !!productId && skus.length !== 1;
   const singleVariantHint =
     productId && skus.length === 1
       ? skus[0].variantName || skus[0].label
       : null;
+  const snapshotVariantLabel = String(variantName || "").trim();
+  const normalizeLabel = (value?: string | null) =>
+    String(value || "")
+      .trim()
+      .toLowerCase()
+      .replace(/\s+/g, " ");
+  const snapshotMatchesOnlyCatalogVariant =
+    skus.length === 1 &&
+    ((!!currentVariantId && skus[0].variantId === currentVariantId) ||
+      (!!snapshotVariantLabel &&
+        normalizeLabel(skus[0].variantName) ===
+          normalizeLabel(snapshotVariantLabel)));
+  const showSnapshotVariant =
+    (!!snapshotVariantLabel || !!currentVariantId) &&
+    (loadingVariants
+      ? false
+      : !selectedProduct ||
+        skus.length !== 1 ||
+        !snapshotMatchesOnlyCatalogVariant);
+
+  if (preserveSnapshot && productId) {
+    return (
+      <div className="grid gap-3 grid-cols-1">
+        <div>
+          <input
+            className="common-input bg-card"
+            value={productName || productId}
+            disabled
+            readOnly
+          />
+          {productError ? (
+            <p className="mt-1 text-xs text-danger-text font-semibold">
+              {productError}
+            </p>
+          ) : null}
+        </div>
+        {showSnapshotVariant ? (
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
+              Variant
+            </label>
+            <input
+              className="common-input bg-card"
+              value={snapshotVariantLabel || currentVariantId}
+              disabled
+              readOnly
+            />
+            {variantError ? (
+              <p className="mt-1 text-xs text-danger-text font-semibold">
+                {variantError}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+        {!disabled && onRequestChange ? (
+          <button
+            type="button"
+            onClick={onRequestChange}
+            className="justify-self-start text-xs font-semibold text-primary hover:opacity-80 cursor-pointer"
+          >
+            Change product
+          </button>
+        ) : null}
+      </div>
+    );
+  }
 
   return (
     <div className="grid gap-3 grid-cols-1">
@@ -304,10 +410,22 @@ export default function ProductVariantSelect({
               className={`common-input bg-card ${
                 variantError ? "border-red-500 focus:border-red-500" : ""
               }`}
-              value={normalizeVariantId(variantId)}
+              value={
+                catalogHasSavedVariant
+                  ? currentVariantId
+                  : keepSavedSelection
+                    ? savedSelectValue
+                    : ""
+              }
               disabled={disabled || !productId || variantOptions.length === 0}
               onChange={(e) => {
                 const vid = e.target.value;
+                if (
+                  keepSavedSelection &&
+                  (vid === savedSelectValue || vid === SAVED_VARIANT_VALUE)
+                ) {
+                  return;
+                }
                 const opt = variantOptions.find(
                   (o) => normalizeVariantId(o.variantId) === vid,
                 );
@@ -318,7 +436,11 @@ export default function ProductVariantSelect({
                 handleVariantSelect(String(opt.id), opt.name);
               }}
             >
-              <option value="">{variantPlaceholder}</option>
+              {keepSavedSelection ? (
+                <option value={savedSelectValue}>{savedVariantLabel}</option>
+              ) : (
+                <option value="">{variantPlaceholder}</option>
+              )}
               {variantOptions.map((opt) => (
                 <option
                   key={String(opt.id)}

@@ -116,11 +116,13 @@ const useSales = () => {
     productId: string,
     setData: (rate: number | null) => void,
     variantId: string = "",
+    variantName?: string | null,
   ) => {
     const response = await CustomerTypes_APIS.getProductRate(
       customerTypeId,
       productId,
       variantId,
+      variantName,
     );
     const { status = false, data = null } = response || {};
     if (status && data) {

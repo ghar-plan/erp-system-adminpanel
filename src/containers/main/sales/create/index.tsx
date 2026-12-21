@@ -136,6 +136,9 @@ export default function SaleCreate() {
     Record<string, number | null | undefined>
   >({});
   const [loadingRateIndex, setLoadingRateIndex] = useState<number | null>(null);
+  const [liveCatalogLineIds, setLiveCatalogLineIds] = useState<
+    Record<string, boolean>
+  >({});
   const [entryStatus, setEntryStatus] = useState<string>(
     CommerceEntryStatus.POSTED,
   );
@@ -289,6 +292,7 @@ export default function SaleCreate() {
           }
         },
         normalizeVariantId(item.variantId),
+        item.variantName,
       );
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -296,16 +300,23 @@ export default function SaleCreate() {
 
   // Load stock for each selected product
   useEffect(() => {
-    const skuLines = new Map<string, { productId: string; variantId: string }>();
+    const skuLines = new Map<
+      string,
+      { productId: string; variantId: string; variantName?: string | null }
+    >();
     (items || []).forEach((item) => {
       const productId = String(item?.productId || "");
       if (!productId || item?.variantRequired) return;
       const variantId = normalizeVariantId(item?.variantId);
-      skuLines.set(skuMapKey(productId, variantId), { productId, variantId });
+      skuLines.set(skuMapKey(productId, variantId), {
+        productId,
+        variantId,
+        variantName: item?.variantName,
+      });
     });
-    skuLines.forEach(({ productId, variantId }, key) => {
+    skuLines.forEach(({ productId, variantId, variantName }, key) => {
       if (stockByProduct[key] !== undefined) return;
-      getStockByProduct(productId, variantId).then((info) => {
+      getStockByProduct(productId, variantId, variantName).then((info) => {
         setStockByProduct((prev) => ({ ...prev, [key]: info }));
       });
     });
@@ -321,7 +332,7 @@ export default function SaleCreate() {
       const key = skuMapKey(productId, variantId);
       if (catalogCostBySku[key] !== undefined) return;
       setCatalogCostBySku((prev) => ({ ...prev, [key]: undefined }));
-      getCurrentRate(productId, variantId).then((rate) => {
+      getCurrentRate(productId, variantId, item.variantName).then((rate) => {
         setCatalogCostBySku((prev) => ({ ...prev, [key]: rate }));
       });
     });
@@ -361,6 +372,14 @@ export default function SaleCreate() {
   ) => {
     const pid = value.productId;
     const variantId = normalizeVariantId(value.variantId);
+    const current = items?.[index];
+    const remappedSameVariant =
+      !!value.preserveExistingRate ||
+      (!!current?.productId &&
+        String(current.productId) === String(pid) &&
+        String(current.variantName || "").trim() ===
+          String(value.variantName || "").trim() &&
+        Number(current.rate) > 0);
     setValue(`items.${index}.productId`, pid, { shouldValidate: true });
     setValue(`items.${index}.productName`, value.productName, {
       shouldValidate: true,
@@ -374,7 +393,7 @@ export default function SaleCreate() {
     // Wait for the variant pick before loading rate/stock for multi-variant products.
     if (!pid || value.requiresVariant) return;
 
-    if (pid && customerTypeId) {
+    if (pid && customerTypeId && !remappedSameVariant) {
       setLoadingRateIndex(index);
       getProductRate(
         customerTypeId,
@@ -388,18 +407,19 @@ export default function SaleCreate() {
           }
         },
         variantId,
+        value.variantName,
       );
     }
 
     const key = skuMapKey(pid, variantId);
     if (pid && stockByProduct[key] === undefined) {
-      const info = await getStockByProduct(pid, variantId);
+      const info = await getStockByProduct(pid, variantId, value.variantName);
       setStockByProduct((prev) => ({ ...prev, [key]: info }));
     }
 
     if (pid && catalogCostBySku[key] === undefined) {
       setCatalogCostBySku((prev) => ({ ...prev, [key]: undefined }));
-      const cost = await getCurrentRate(pid, variantId);
+      const cost = await getCurrentRate(pid, variantId, value.variantName);
       setCatalogCostBySku((prev) => ({ ...prev, [key]: cost }));
     }
   };
@@ -795,6 +815,17 @@ export default function SaleCreate() {
                         productName={line?.productName || ""}
                         variantId={line?.variantId || ""}
                         variantName={line?.variantName || null}
+                        preserveSnapshot={
+                          isEditMode &&
+                          !!pid &&
+                          !liveCatalogLineIds[field.id]
+                        }
+                        onRequestChange={() =>
+                          setLiveCatalogLineIds((prev) => ({
+                            ...prev,
+                            [field.id]: true,
+                          }))
+                        }
                         onChange={(value) =>
                           handleProductVariantChange(index, value)
                         }
@@ -817,6 +848,9 @@ export default function SaleCreate() {
                           validate: (v, formValues) =>
                             !formValues.items?.[index]?.variantRequired ||
                             !!v ||
+                            !!String(
+                              formValues.items?.[index]?.variantName || "",
+                            ).trim() ||
                             "Variant is required",
                         })}
                       />
