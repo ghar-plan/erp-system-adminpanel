@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   PlusSquare,
   Loader2,
@@ -51,8 +51,32 @@ import { StockAvailability } from "@/utils/helpers/models/stocks/stock.dto";
 import {
   confirmationPopup,
   errorToaster,
+  warningToaster,
 } from "@/utils/helpers/common/alert-service";
 import { canAccessPurchasePrice } from "@/utils/helpers/permissions/purchase-price-access";
+
+const CUSTOMER_TYPE_FIRST_MESSAGE = "First select the customer type";
+
+const LockedFieldClick = ({
+  locked,
+  onLockedClick,
+  children,
+  className = "",
+}: {
+  locked: boolean;
+  onLockedClick: () => void;
+  children: React.ReactNode;
+  className?: string;
+}) => (
+  <div
+    className={className}
+    onClick={() => {
+      if (locked) onLockedClick();
+    }}
+  >
+    <div className={locked ? "pointer-events-none" : undefined}>{children}</div>
+  </div>
+);
 
 const isSaleAtLoss = (
   sellingRate: number | string | null | undefined,
@@ -187,6 +211,23 @@ export default function SaleCreate() {
   );
   const isWalkIn =
     selectedCustomerType?.category === CustomerTypeCategory.WALK_IN;
+  const priceIsEditable = isWalkIn;
+  const selectedCustomerTypeCategory = selectedCustomerType
+    ? customerTypeCategoryLabel(selectedCustomerType.category)
+    : "";
+  const selectedCustomerTypeLabel = selectedCustomerType
+    ? selectedCustomerType.name === selectedCustomerTypeCategory
+      ? selectedCustomerType.name
+      : `${selectedCustomerType.name} (${selectedCustomerTypeCategory})`
+    : "";
+  const priceSourceLabel = selectedCustomerTypeLabel
+    ? `From ${selectedCustomerTypeLabel}${priceIsEditable ? " · editable" : ""}`
+    : "From Customer Types";
+  const saleFormLocked = !customerTypeId;
+  const promptCustomerTypeFirst = () => {
+    warningToaster(CUSTOMER_TYPE_FIRST_MESSAGE);
+  };
+  const prevCustomerTypeIdRef = useRef("");
   const isPickupPoint =
     selectedCustomerType?.category === CustomerTypeCategory.PICKUP_POINT;
   const isCustomerCategory =
@@ -270,15 +311,28 @@ export default function SaleCreate() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, isEditMode]);
 
-  // Prefill empty rates when customer type changes (keep existing rates on edit load)
+  // Prefill empty prices when customer type changes (keep existing prices on edit load).
+  // Named customers and pickup points always take the customer-type price.
   useEffect(() => {
     if (!customerTypeId) {
+      prevCustomerTypeIdRef.current = "";
       return;
     }
+    const previousCustomerTypeId = prevCustomerTypeIdRef.current;
+    prevCustomerTypeIdRef.current = String(customerTypeId);
+    const customerTypeChanged =
+      !!previousCustomerTypeId &&
+      previousCustomerTypeId !== String(customerTypeId);
+    const selectedType = customerTypes.find(
+      (ct) => String(ct.id) === String(customerTypeId),
+    );
+    const walkInSale =
+      selectedType?.category === CustomerTypeCategory.WALK_IN;
     (items || []).forEach((item, index) => {
       if (!item?.productId || item?.variantRequired) return;
       const currentRate = Number(item.rate);
-      if (Number.isFinite(currentRate) && currentRate > 0) return;
+      const hasPrice = Number.isFinite(currentRate) && currentRate > 0;
+      if (hasPrice && !(customerTypeChanged && !walkInSale)) return;
       setLoadingRateIndex(index);
       getProductRate(
         customerTypeId,
@@ -296,7 +350,7 @@ export default function SaleCreate() {
       );
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [customerTypeId]);
+  }, [customerTypeId, customerTypes]);
 
   // Load stock for each selected product
   useEffect(() => {
@@ -332,7 +386,7 @@ export default function SaleCreate() {
       const key = skuMapKey(productId, variantId);
       if (catalogCostBySku[key] !== undefined) return;
       setCatalogCostBySku((prev) => ({ ...prev, [key]: undefined }));
-      getCurrentRate(productId, variantId, item.variantName).then((rate) => {
+      getCurrentRate(productId, variantId, item.variantName, true).then((rate) => {
         setCatalogCostBySku((prev) => ({ ...prev, [key]: rate }));
       });
     });
@@ -370,6 +424,7 @@ export default function SaleCreate() {
     index: number,
     value: ProductVariantValue,
   ) => {
+    if (!customerTypeId) return;
     const pid = value.productId;
     const variantId = normalizeVariantId(value.variantId);
     const current = items?.[index];
@@ -419,7 +474,7 @@ export default function SaleCreate() {
 
     if (pid && catalogCostBySku[key] === undefined) {
       setCatalogCostBySku((prev) => ({ ...prev, [key]: undefined }));
-      const cost = await getCurrentRate(pid, variantId, value.variantName);
+      const cost = await getCurrentRate(pid, variantId, value.variantName, true);
       setCatalogCostBySku((prev) => ({ ...prev, [key]: cost }));
     }
   };
@@ -463,6 +518,11 @@ export default function SaleCreate() {
         rate: Number(item.rate),
       }));
 
+    if (!data.customerTypeId) {
+      warningToaster(CUSTOMER_TYPE_FIRST_MESSAGE);
+      return;
+    }
+
     if (!cleanedItems.length) {
       errorToaster("Add at least one product");
       return;
@@ -474,9 +534,36 @@ export default function SaleCreate() {
         return;
       }
       if (!Number.isFinite(item.rate) || item.rate <= 0) {
-        errorToaster(`Line ${index + 1}: rate must be greater than 0`);
+        errorToaster(`Line ${index + 1}: price must be greater than 0`);
         return;
       }
+    }
+
+    const missingCostLines: string[] = [];
+    let costStillLoading = false;
+    for (const [index, item] of cleanedItems.entries()) {
+      const cost =
+        catalogCostBySku[skuMapKey(item.productId, item.variantId)];
+      if (cost === undefined) {
+        costStillLoading = true;
+        continue;
+      }
+      if (cost == null) {
+        const label = item.variantName
+          ? `${item.productName} · ${item.variantName}`
+          : item.productName;
+        missingCostLines.push(`Line ${index + 1} (${label})`);
+      }
+    }
+    if (costStillLoading) {
+      errorToaster("Still checking ERP cost. Wait a moment and try again.");
+      return;
+    }
+    if (missingCostLines.length) {
+      errorToaster(
+        `ERP cost is not set for ${missingCostLines.join(", ")}. Add the cost on Product Prices before selling.`,
+      );
+      return;
     }
 
     const lossLines = cleanedItems
@@ -614,7 +701,14 @@ export default function SaleCreate() {
 
       <form
         id="sale-create-form"
-        onSubmit={onSubmitForm}
+        onSubmit={(event) => {
+          if (saleFormLocked) {
+            event.preventDefault();
+            promptCustomerTypeFirst();
+            return;
+          }
+          onSubmitForm(event);
+        }}
         className="mt-8 w-full animate-slide-up space-y-6"
       >
         <hr className="border-border-main" />
@@ -642,13 +736,22 @@ export default function SaleCreate() {
                 {errors.customerTypeId.message}
               </p>
             )}
+            {saleFormLocked ? (
+              <p className="mt-1 text-xs text-muted-foreground">
+                Select a customer type first to continue.
+              </p>
+            ) : null}
           </div>
 
-          <div>
+          <LockedFieldClick
+            locked={saleFormLocked}
+            onLockedClick={promptCustomerTypeFirst}
+          >
             <label className="mb-2 block ui-form-label">Date</label>
             <input
               type="date"
-              className={`common-input ${errors.date ? "border-red-500 focus:border-red-500" : ""}`}
+              disabled={saleFormLocked}
+              className={`common-input ${saleFormLocked ? "bg-muted-foreground/5 cursor-not-allowed" : ""} ${errors.date ? "border-red-500 focus:border-red-500" : ""}`}
               {...register("date", { required: "Date is required" })}
             />
             {errors.date && (
@@ -656,7 +759,7 @@ export default function SaleCreate() {
                 {errors.date.message}
               </p>
             )}
-          </div>
+          </LockedFieldClick>
 
           {isCustomerCategory ? (
             <>
@@ -671,6 +774,7 @@ export default function SaleCreate() {
                 <input
                   type="text"
                   placeholder="e.g. Ali Raza"
+                  disabled={saleFormLocked}
                   className={`common-input ${errors.customerName ? "border-red-500 focus:border-red-500" : ""}`}
                   {...register("customerName")}
                 />
@@ -703,6 +807,7 @@ export default function SaleCreate() {
                       onChange={field.onChange}
                       onBlur={field.onBlur}
                       hasError={!!errors.telephone}
+                      disabled={saleFormLocked}
                     />
                   )}
                 />
@@ -725,41 +830,77 @@ export default function SaleCreate() {
                 Add one or more products to this sale
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => append(emptyLine())}
-              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md border border-border-main bg-card text-foreground text-xs font-semibold hover:bg-muted-foreground/5 cursor-pointer"
+            <LockedFieldClick
+              locked={saleFormLocked}
+              onLockedClick={promptCustomerTypeFirst}
             >
-              <Plus size={14} />
-              Add Product
-            </button>
+              <button
+                type="button"
+                onClick={() => append(emptyLine())}
+                disabled={saleFormLocked}
+                className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md border border-border-main bg-card text-foreground text-xs font-semibold hover:bg-muted-foreground/5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <Plus size={14} />
+                Add Product
+              </button>
+            </LockedFieldClick>
           </div>
 
           {(() => {
-            const lossCount = (items || []).filter((line) => {
-              if (!line?.productId || line.variantRequired) return false;
+            const readyLines = (items || []).filter(
+              (line) => line?.productId && !line.variantRequired,
+            );
+            const missingCostCount = readyLines.filter((line) => {
+              const cost =
+                catalogCostBySku[skuMapKey(line.productId, line.variantId)];
+              return cost === null;
+            }).length;
+            const lossCount = readyLines.filter((line) => {
               const cost =
                 catalogCostBySku[skuMapKey(line.productId, line.variantId)];
               return isSaleAtLoss(line.rate, cost);
             }).length;
-            if (!lossCount) return null;
             return (
-              <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 flex items-start gap-2.5">
-                <AlertTriangle
-                  size={18}
-                  className="text-amber-700 dark:text-amber-400 shrink-0 mt-0.5"
-                />
-                <div>
-                  <p className="text-sm font-bold text-amber-800 dark:text-amber-300">
-                    Loss warning
-                  </p>
-                  <p className="text-xs text-amber-800/90 dark:text-amber-300/90 mt-0.5">
-                    {lossCount} product line{lossCount === 1 ? "" : "s"}{" "}
-                    {lossCount === 1 ? "is" : "are"} priced below ERP purchase
-                    cost. Review highlighted lines before saving.
-                  </p>
-                </div>
-              </div>
+              <>
+                {missingCostCount > 0 ? (
+                  <div className="rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-3 flex items-start gap-2.5">
+                    <AlertTriangle
+                      size={18}
+                      className="text-red-700 dark:text-red-400 shrink-0 mt-0.5"
+                    />
+                    <div>
+                      <p className="text-sm font-bold text-red-800 dark:text-red-300">
+                        ERP cost required
+                      </p>
+                      <p className="text-xs text-red-800/90 dark:text-red-300/90 mt-0.5">
+                        {missingCostCount} product line
+                        {missingCostCount === 1 ? "" : "s"}{" "}
+                        {missingCostCount === 1 ? "has" : "have"} no cost on
+                        Product Prices. Add the cost before this sale can be
+                        recorded.
+                      </p>
+                    </div>
+                  </div>
+                ) : null}
+                {lossCount > 0 ? (
+                  <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 flex items-start gap-2.5">
+                    <AlertTriangle
+                      size={18}
+                      className="text-amber-700 dark:text-amber-400 shrink-0 mt-0.5"
+                    />
+                    <div>
+                      <p className="text-sm font-bold text-amber-800 dark:text-amber-300">
+                        Loss warning
+                      </p>
+                      <p className="text-xs text-amber-800/90 dark:text-amber-300/90 mt-0.5">
+                        {lossCount} product line{lossCount === 1 ? "" : "s"}{" "}
+                        {lossCount === 1 ? "is" : "are"} priced below ERP purchase
+                        cost. Review highlighted lines before saving.
+                      </p>
+                    </div>
+                  </div>
+                ) : null}
+              </>
             );
           })()}
 
@@ -774,6 +915,7 @@ export default function SaleCreate() {
                 line?.rate ?? 0,
               );
               const lineCost = catalogCostBySku[lineSkuKey];
+              const missingCost = !!pid && !line?.variantRequired && lineCost === null;
               const atLoss = isSaleAtLoss(line?.rate, lineCost);
               const lossPerUnit =
                 atLoss && lineCost != null
@@ -784,9 +926,11 @@ export default function SaleCreate() {
                 <div
                   key={field.id}
                   className={`rounded-xl border bg-card p-4 space-y-4 ${
-                    atLoss
-                      ? "border-amber-500/50 ring-1 ring-amber-500/20"
-                      : "border-border-main"
+                    missingCost
+                      ? "border-red-500/50 ring-1 ring-red-500/20"
+                      : atLoss
+                        ? "border-amber-500/50 ring-1 ring-amber-500/20"
+                        : "border-border-main"
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -794,19 +938,29 @@ export default function SaleCreate() {
                       Product {index + 1}
                     </span>
                     {fields.length > 1 ? (
-                      <button
-                        type="button"
-                        onClick={() => remove(index)}
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-danger-text hover:opacity-80 cursor-pointer"
+                      <LockedFieldClick
+                        locked={saleFormLocked}
+                        onLockedClick={promptCustomerTypeFirst}
                       >
-                        <Trash2 size={14} />
-                        Remove
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() => remove(index)}
+                          disabled={saleFormLocked}
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-danger-text hover:opacity-80 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          <Trash2 size={14} />
+                          Remove
+                        </button>
+                      </LockedFieldClick>
                     ) : null}
                   </div>
 
                   <div className="grid gap-4 grid-cols-1 md:grid-cols-2 lg:grid-cols-4">
-                    <div className="md:col-span-2">
+                    <LockedFieldClick
+                      locked={saleFormLocked}
+                      onLockedClick={promptCustomerTypeFirst}
+                      className="md:col-span-2"
+                    >
                       <label className="mb-2 block ui-form-label">
                         Product Name
                       </label>
@@ -815,6 +969,7 @@ export default function SaleCreate() {
                         productName={line?.productName || ""}
                         variantId={line?.variantId || ""}
                         variantName={line?.variantName || null}
+                        disabled={saleFormLocked}
                         preserveSnapshot={
                           isEditMode &&
                           !!pid &&
@@ -858,9 +1013,12 @@ export default function SaleCreate() {
                         type="hidden"
                         {...register(`items.${index}.variantName` as const)}
                       />
-                    </div>
+                    </LockedFieldClick>
 
-                    <div>
+                    <LockedFieldClick
+                      locked={saleFormLocked}
+                      onLockedClick={promptCustomerTypeFirst}
+                    >
                       <label className="mb-2 block ui-form-label">
                         Quantity
                       </label>
@@ -869,7 +1027,8 @@ export default function SaleCreate() {
                         step="1"
                         min="1"
                         placeholder="e.g. 10"
-                        className={`common-input ${errors.items?.[index]?.quantity ? "border-red-500 focus:border-red-500" : ""}`}
+                        disabled={saleFormLocked}
+                        className={`common-input ${saleFormLocked ? "bg-muted-foreground/5 cursor-not-allowed" : ""} ${errors.items?.[index]?.quantity ? "border-red-500 focus:border-red-500" : ""}`}
                         {...register(`items.${index}.quantity` as const, {
                           required: "Quantity is required",
                           valueAsNumber: true,
@@ -893,20 +1052,51 @@ export default function SaleCreate() {
                             : " — sales allowed while stock is being finalized"}
                         </p>
                       ) : null}
-                    </div>
+                    </LockedFieldClick>
 
-                    <div>
-                      <label className="mb-2 block ui-form-label">Rate</label>
+                    <LockedFieldClick
+                      locked={saleFormLocked}
+                      onLockedClick={promptCustomerTypeFirst}
+                    >
+                      <div className="mb-2 flex items-baseline justify-between gap-2">
+                        <label className="ui-form-label shrink-0">Price</label>
+                        <span
+                          className="min-w-0 truncate text-[11px] font-medium normal-case tracking-normal text-muted-foreground"
+                          title={
+                            customerTypeId
+                              ? `This price comes from Customer Types${
+                                  selectedCustomerTypeLabel
+                                    ? `: ${selectedCustomerTypeLabel}`
+                                    : ""
+                                }${
+                                  priceIsEditable
+                                    ? ". Walk-in sales can change it."
+                                    : "."
+                                }`
+                              : "This price comes from Customer Types."
+                          }
+                        >
+                          {priceSourceLabel}
+                        </span>
+                      </div>
                       <input
                         type="number"
                         step="0.01"
                         min="0.01"
+                        readOnly={saleFormLocked || !priceIsEditable}
+                        disabled={saleFormLocked}
                         placeholder={
                           loadingRateIndex === index
                             ? "Loading price..."
-                            : "e.g. 1300"
+                            : priceIsEditable
+                              ? "e.g. 1300"
+                              : "Customer type price"
                         }
-                        className={`common-input ${
+                        className={`common-input font-semibold ${
+                          saleFormLocked || !priceIsEditable
+                            ? "bg-muted-foreground/5 cursor-not-allowed text-foreground"
+                            : ""
+                        } ${
                           errors.items?.[index]?.rate
                             ? "border-red-500 focus:border-red-500"
                             : atLoss
@@ -914,15 +1104,15 @@ export default function SaleCreate() {
                               : ""
                         }`}
                         {...register(`items.${index}.rate` as const, {
-                          required: "Rate is required",
+                          required: "Price is required",
                           valueAsNumber: true,
                           min: {
                             value: 0.01,
-                            message: "Rate must be greater than 0",
+                            message: "Price must be greater than 0",
                           },
                         })}
                       />
-                      <p className="mt-1 text-xs text-muted-foreground">
+                      <p className="mt-1 text-xs font-semibold text-foreground">
                         Line total: {formatMoney(lineTotal)}
                       </p>
                       {atLoss ? (
@@ -935,19 +1125,26 @@ export default function SaleCreate() {
                             Selling at a loss
                             {canViewPurchasePrice && lineCost != null
                               ? ` — cost ${formatMoney(lineCost)}, below by ${formatMoney(lossPerUnit)} / unit`
-                              : " — rate is below ERP purchase cost"}
+                              : " — price is below ERP purchase cost"}
                           </p>
                         </div>
                       ) : null}
-                    </div>
+                    </LockedFieldClick>
 
-                    {canViewPurchasePrice && pid && !line?.variantRequired ? (
-                      <div className="md:col-span-2 lg:col-span-3">
+                    {pid &&
+                    !line?.variantRequired &&
+                    (canViewPurchasePrice || lineCost == null) ? (
+                      <LockedFieldClick
+                        locked={saleFormLocked}
+                        onLockedClick={promptCustomerTypeFirst}
+                        className="md:col-span-2 lg:col-span-3"
+                      >
                         <label className="mb-2 block ui-form-label">
                           Purchase cost (ERP)
                         </label>
                         <MissingPurchasePriceField
-                          rate={catalogCostBySku[skuMapKey(pid, line?.variantId)]}
+                          rate={lineCost}
+                          disabled={saleFormLocked}
                           productName={
                             line?.productName
                               ? `${line.productName}${line.variantName ? ` · ${line.variantName}` : ""}`
@@ -963,7 +1160,7 @@ export default function SaleCreate() {
                             )
                           }
                         />
-                      </div>
+                      </LockedFieldClick>
                     ) : null}
                   </div>
                 </div>
@@ -973,7 +1170,10 @@ export default function SaleCreate() {
         </div>
 
         <div className="grid gap-6 grid-cols-1 md:grid-cols-2">
-          <div>
+          <LockedFieldClick
+            locked={saleFormLocked}
+            onLockedClick={promptCustomerTypeFirst}
+          >
             <label className="mb-2 block ui-form-label">Subtotal</label>
             <input
               type="text"
@@ -981,12 +1181,16 @@ export default function SaleCreate() {
               value={formatMoney(subtotal)}
               className="common-input bg-muted-foreground/5 cursor-not-allowed text-muted-foreground font-semibold"
             />
-          </div>
+          </LockedFieldClick>
 
-          <div>
+          <LockedFieldClick
+            locked={saleFormLocked}
+            onLockedClick={promptCustomerTypeFirst}
+          >
             <label className="mb-2 block ui-form-label">Source Payment</label>
             <select
-              className={`common-input bg-card ${errors.sourcePayment ? "border-red-500 focus:border-red-500" : ""}`}
+              disabled={saleFormLocked}
+              className={`common-input bg-card ${saleFormLocked ? "bg-muted-foreground/5 cursor-not-allowed" : ""} ${errors.sourcePayment ? "border-red-500 focus:border-red-500" : ""}`}
               {...register("sourcePayment")}
             >
               <option value="">Select Source Payment</option>
@@ -1001,9 +1205,12 @@ export default function SaleCreate() {
                 {errors.sourcePayment.message}
               </p>
             )}
-          </div>
+          </LockedFieldClick>
 
-          <div>
+          <LockedFieldClick
+            locked={saleFormLocked}
+            onLockedClick={promptCustomerTypeFirst}
+          >
             <label className="mb-2 block ui-form-label">Payment</label>
             <input
               type="number"
@@ -1016,8 +1223,9 @@ export default function SaleCreate() {
                     ? "0 (Credit)"
                     : "e.g. 5000.50"
               }
+              disabled={saleFormLocked}
               readOnly={paymentIsLocked}
-              className={`common-input ${paymentIsLocked ? "bg-muted-foreground/5 cursor-not-allowed text-muted-foreground font-semibold" : ""} ${errors.payment ? "border-red-500 focus:border-red-500" : ""}`}
+              className={`common-input ${saleFormLocked || paymentIsLocked ? "bg-muted-foreground/5 cursor-not-allowed text-muted-foreground font-semibold" : ""} ${errors.payment ? "border-red-500 focus:border-red-500" : ""}`}
               {...register("payment", {
                 valueAsNumber: true,
                 min: { value: 0, message: "Payment cannot be negative" },
@@ -1035,9 +1243,12 @@ export default function SaleCreate() {
                 {errors.payment.message}
               </p>
             )}
-          </div>
+          </LockedFieldClick>
 
-          <div>
+          <LockedFieldClick
+            locked={saleFormLocked}
+            onLockedClick={promptCustomerTypeFirst}
+          >
             <label className="mb-2 block ui-form-label">Balance</label>
             <input
               type="text"
@@ -1045,40 +1256,54 @@ export default function SaleCreate() {
               value={formatMoney(balance)}
               className="common-input bg-muted-foreground/5 cursor-not-allowed text-muted-foreground font-semibold"
             />
-          </div>
+          </LockedFieldClick>
 
-          <div className="md:col-span-2">
+          <LockedFieldClick
+            locked={saleFormLocked}
+            onLockedClick={promptCustomerTypeFirst}
+            className="md:col-span-2"
+          >
             <label className="mb-2 block ui-form-label">Remarks</label>
             <textarea
               placeholder="e.g. Delivered same day"
               rows={3}
-              className="common-input py-3 resize-none"
+              disabled={saleFormLocked}
+              className={`common-input py-3 resize-none ${saleFormLocked ? "bg-muted-foreground/5 cursor-not-allowed" : ""}`}
               {...register("remarks")}
             />
-          </div>
+          </LockedFieldClick>
         </div>
 
         <div className="flex justify-end gap-3 flex-wrap pt-4 border-t border-border-main/60">
           {(!isEditMode || editingDraft) && (
-            <button
-              type="button"
-              onClick={onSaveDraft}
-              disabled={isLoading}
-              className="flex h-10 px-6 items-center justify-center gap-2 rounded-md border border-border-main bg-card hover:bg-slate-50 dark:hover:bg-slate-800 font-semibold text-foreground text-sm transition-all cursor-pointer shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
+            <LockedFieldClick
+              locked={saleFormLocked}
+              onLockedClick={promptCustomerTypeFirst}
             >
-              {isLoading ? (
-                <Loader2 className="animate-spin" size={16} />
-              ) : (
-                <>
-                  <FilePenLine size={18} />
-                  Save as Draft
-                </>
-              )}
-            </button>
+              <button
+                type="button"
+                onClick={onSaveDraft}
+                disabled={isLoading || saleFormLocked}
+                className="flex h-10 px-6 items-center justify-center gap-2 rounded-md border border-border-main bg-card hover:bg-slate-50 dark:hover:bg-slate-800 font-semibold text-foreground text-sm transition-all cursor-pointer shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {isLoading ? (
+                  <Loader2 className="animate-spin" size={16} />
+                ) : (
+                  <>
+                    <FilePenLine size={18} />
+                    Save as Draft
+                  </>
+                )}
+              </button>
+            </LockedFieldClick>
           )}
+          <LockedFieldClick
+            locked={saleFormLocked}
+            onLockedClick={promptCustomerTypeFirst}
+          >
           <button
             type="submit"
-            disabled={isLoading}
+            disabled={isLoading || saleFormLocked}
             className="flex h-10 px-6 items-center justify-center gap-2 rounded-md bg-primary hover:opacity-95 font-semibold text-white text-sm transition-all cursor-pointer shadow-sm disabled:opacity-50 disabled:cursor-not-allowed animate-fade-in"
           >
             {isLoading ? (
@@ -1098,6 +1323,7 @@ export default function SaleCreate() {
               </>
             )}
           </button>
+          </LockedFieldClick>
         </div>
       </form>
     </div>

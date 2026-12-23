@@ -12,6 +12,12 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import useStore from "@/hooks/useStore";
 import useCustomerTypes from "../useHooks";
+import useProductPrices from "@/containers/main/product-prices/useHooks";
+import {
+  ProductPrice,
+  computeMarginPercent,
+  formatMarginPercent,
+} from "@/utils/helpers/models/product-prices/product-price.dto";
 import { IoArrowBackOutline } from "react-icons/io5";
 import Pagination from "@/components/particles/table/pagination";
 import DataNotFound from "@/components/particles/table/data-not-found";
@@ -50,6 +56,13 @@ interface PickupPoint {
 
 const PRODUCT_PAGE_LIMIT = 10;
 
+const marginToneClass = (margin: number | null): string => {
+  if (margin === null) return "text-muted-foreground";
+  if (margin > 0) return "text-success-text font-semibold";
+  if (margin < 0) return "text-danger-text font-semibold";
+  return "text-muted-foreground font-semibold";
+};
+
 export default function CustomerTypeCreate() {
   const { id } = useParams<{ id: string }>();
   const isEditMode = !!id;
@@ -64,6 +77,7 @@ export default function CustomerTypeCreate() {
     upsertPrices,
     getProducts,
   } = useCustomerTypes();
+  const { getPriceMap } = useProductPrices();
   const { isLoading } = useStore();
 
   const [pickupPoints, setPickupPoints] = useState<PickupPoint[]>([]);
@@ -168,7 +182,7 @@ export default function CustomerTypeCreate() {
 
   const onSubmitForm = async (data: CustomerTypeFormInputs) => {
     if (isEditMode && id) {
-      // Category and pickup point are locked on edit — only name can change.
+      // Category and pickup point are locked on edit; only name can change.
       await updateCustomerType(id, {
         name: data.name?.trim() || undefined,
       });
@@ -226,6 +240,7 @@ export default function CustomerTypeCreate() {
   const [savedPrices, setSavedPrices] = useState<CustomerTypeProductPrice[]>(
     [],
   );
+  const [costMap, setCostMap] = useState<Record<string, ProductPrice>>({});
   // Keyed by skuMapKey(productId, variantId).
   const [skuInfo, setSkuInfo] = useState<
     Record<
@@ -239,6 +254,28 @@ export default function CustomerTypeCreate() {
       .trim()
       .toLowerCase()
       .replace(/\s+/g, " ");
+
+  const costForSku = (sku: ProductSku): number | null => {
+    const exact = costMap[sku.skuKey];
+    if (exact?.rate != null && Number(exact.rate) > 0) {
+      return Number(exact.rate);
+    }
+    const productCosts = Object.values(costMap).filter(
+      (price) => String(price.productId) === String(sku.productId),
+    );
+    const byName = sku.variantName
+      ? productCosts.find(
+          (price) =>
+            normalizeName(price.variantName) === normalizeName(sku.variantName),
+        )
+      : null;
+    const productLevel = productCosts.find(
+      (price) => !normalizeVariantId(price.variantId),
+    );
+    const match = byName || productLevel || null;
+    const rate = Number(match?.rate);
+    return Number.isFinite(rate) && rate > 0 ? rate : null;
+  };
 
   const fetchProductsPage = (page: number, search: string) => {
     setLoadingProducts(true);
@@ -299,6 +336,7 @@ export default function CustomerTypeCreate() {
   useEffect(() => {
     if (!isEditMode || !id) return;
     reloadSavedPrices(false);
+    getPriceMap().then(setCostMap);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, isEditMode]);
 
@@ -715,7 +753,9 @@ export default function CustomerTypeCreate() {
               <h2 className="text-lg font-bold text-foreground">Product Prices</h2>
               <p className="text-xs text-muted-foreground mt-0.5">
                 Set the rate charged to this customer type per product. Only
-                products with a rate entered will be saved.
+                products with a rate entered will be saved. Margin % uses this
+                rate as the selling price and Product Prices cost: (rate - cost)
+                x 100 / cost.
               </p>
             </div>
             <div className="relative w-full sm:w-72">
@@ -790,7 +830,7 @@ export default function CustomerTypeCreate() {
               <table className="min-w-full divide-y divide-border-main">
                 <thead className="bg-muted-foreground/5">
                   <tr className="text-left">
-                    {["", "Product Name", "Variants", "Rates set"].map(
+                    {["", "Product Name", "Variants", "Rates set", "Margin %"].map(
                       (column, idx) => (
                         <th
                           key={idx}
@@ -805,7 +845,7 @@ export default function CustomerTypeCreate() {
                 <tbody className="divide-y divide-border-main bg-card text-foreground">
                   {loadingProducts ? (
                     <tr>
-                      <td colSpan={4} className="px-6 py-8 text-center text-sm text-muted-foreground">
+                      <td colSpan={5} className="px-6 py-8 text-center text-sm text-muted-foreground">
                         Loading products...
                       </td>
                     </tr>
@@ -816,6 +856,14 @@ export default function CustomerTypeCreate() {
                       const ratesSet = group.variants.filter(
                         (v) => Number(rates[v.skuKey]) > 0,
                       ).length;
+                      const singleSku =
+                        group.variants.length === 1 ? group.variants[0] : null;
+                      const singleMargin = singleSku
+                        ? computeMarginPercent(
+                            rates[singleSku.skuKey],
+                            costForSku(singleSku),
+                          )
+                        : null;
                       return (
                         <React.Fragment key={group.productId}>
                           <tr
@@ -829,7 +877,7 @@ export default function CustomerTypeCreate() {
                                 <ChevronRight size={16} />
                               )}
                             </td>
-                            <td className="table-td font-semibold text-foreground">
+                            <td className="px-6 py-4 text-sm font-semibold text-foreground whitespace-normal break-words max-w-[280px]">
                               {group.productName}
                             </td>
                             <td className="table-td">
@@ -851,16 +899,36 @@ export default function CustomerTypeCreate() {
                                 {ratesSet} / {variantCount} set
                               </span>
                             </td>
+                            <td
+                              className={`table-td whitespace-nowrap ${
+                                singleSku
+                                  ? marginToneClass(singleMargin)
+                                  : "text-muted-foreground"
+                              }`}
+                              title="(Customer type rate - ERP cost) x 100 / ERP cost"
+                            >
+                              {singleSku
+                                ? formatMarginPercent(
+                                    rates[singleSku.skuKey],
+                                    costForSku(singleSku),
+                                  )
+                                : "-"}
+                            </td>
                           </tr>
                           {isExpanded && (
                             <tr className="bg-muted-foreground/[0.03]">
-                              <td colSpan={4} className="px-6 py-4">
+                              <td colSpan={5} className="px-6 py-4">
                                 <div className="overflow-x-auto rounded-lg border border-border-main">
                                   <table className="min-w-full text-sm">
                                     <thead className="bg-muted-foreground/5">
                                       <tr>
-                                        {["Variant", "Details", "Rate (PKR)"].map(
-                                          (column) => (
+                                        {[
+                                          "Variant",
+                                          "Details",
+                                          "Rate (Selling Price)",
+                                          "Cost (ERP)",
+                                          "Margin %",
+                                        ].map((column) => (
                                             <th
                                               key={column}
                                               className="px-3 py-2 text-left text-xs font-bold text-muted-foreground whitespace-nowrap"
@@ -874,6 +942,11 @@ export default function CustomerTypeCreate() {
                                     <tbody className="divide-y divide-border-main">
                                       {group.variants.map((sku) => {
                                         const pid = sku.skuKey;
+                                        const cost = costForSku(sku);
+                                        const margin = computeMarginPercent(
+                                          rates[pid],
+                                          cost,
+                                        );
                                         return (
                                           <tr key={pid}>
                                             <td className="px-3 py-3 text-sm font-medium break-words whitespace-normal">
@@ -894,6 +967,20 @@ export default function CustomerTypeCreate() {
                                                 className="common-input h-9 text-sm w-full max-w-[180px]"
                                               />
                                             </td>
+                                            <td className="px-3 py-3 text-sm text-muted-foreground whitespace-nowrap">
+                                              {cost != null
+                                                ? cost.toLocaleString("en-US", {
+                                                    minimumFractionDigits: 2,
+                                                    maximumFractionDigits: 2,
+                                                  })
+                                                : "-"}
+                                            </td>
+                                            <td
+                                              className={`px-3 py-3 text-sm whitespace-nowrap ${marginToneClass(margin)}`}
+                                              title="(Customer type rate - ERP cost) x 100 / ERP cost"
+                                            >
+                                              {formatMarginPercent(rates[pid], cost)}
+                                            </td>
                                           </tr>
                                         );
                                       })}
@@ -908,7 +995,7 @@ export default function CustomerTypeCreate() {
                     })
                   ) : (
                     <tr>
-                      <td colSpan={4} className="px-6 py-8">
+                      <td colSpan={5} className="px-6 py-8">
                         <DataNotFound show={true} />
                       </td>
                     </tr>

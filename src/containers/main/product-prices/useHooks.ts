@@ -70,12 +70,14 @@ const useProductPrices = () => {
     productId: string,
     variantId: string = "",
     variantName?: string | null,
+    exact = false,
   ): Promise<number | null> => {
     if (!productId) return null;
     const response = await ProductPrices_APIS.getByProduct(
       productId,
       variantId,
       variantName,
+      exact,
     );
     const { status = false, data = null } = response || {};
     if (!status || !data) return null;

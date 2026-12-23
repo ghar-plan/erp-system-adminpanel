@@ -10,9 +10,11 @@ import { normalizeVariantId } from "../../utils/helpers/models/product-sku";
 const variantParams = (
   variantId?: string | null,
   variantName?: string | null,
+  exact?: boolean,
 ) => ({
   variantId: normalizeVariantId(variantId),
   ...(variantName ? { variantName } : {}),
+  ...(exact ? { exact: true } : {}),
 });
 
 export const ProductPrices_APIS = {
@@ -22,10 +24,11 @@ export const ProductPrices_APIS = {
     productId: string,
     variantId?: string | null,
     variantName?: string | null,
+    exact?: boolean,
   ) =>
     getRequest(
       `/v1/product-prices/product/${productId}`,
-      variantParams(variantId, variantName),
+      variantParams(variantId, variantName, exact),
     ),
   getHistory: (
     productId: string,

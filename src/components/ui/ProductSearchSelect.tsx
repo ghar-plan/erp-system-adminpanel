@@ -211,6 +211,7 @@ export default function ProductSearchSelect({
 
   const clearSelection = (e: React.MouseEvent) => {
     e.stopPropagation();
+    if (disabled) return;
     onSelect("", "");
     setQuery("");
     setOpen(false);

@@ -15,6 +15,7 @@ type Props = {
   /** Compact inline layout for table cells */
   compact?: boolean;
   className?: string;
+  disabled?: boolean;
 };
 
 /**
@@ -26,6 +27,7 @@ export default function MissingPurchasePriceField({
   onSave,
   compact = false,
   className = "",
+  disabled = false,
 }: Props) {
   const [draft, setDraft] = useState("");
   const [saving, setSaving] = useState(false);
@@ -81,8 +83,8 @@ export default function MissingPurchasePriceField({
           </p>
           <p className="text-[11px] text-red-700/80 dark:text-red-400/80 mt-0.5">
             {productName
-              ? `Enter ERP cost for “${productName}” before this line can be priced.`
-              : "Enter the ERP cost for this product. Until set, cost is treated as missing (not zero)."}
+              ? `Enter ERP cost for “${productName}”. This product cannot be sold until the cost is saved.`
+              : "Enter the ERP cost for this product. It cannot be sold until the cost is saved."}
           </p>
         </div>
       </div>
@@ -105,6 +107,7 @@ export default function MissingPurchasePriceField({
             min="0.01"
             placeholder="e.g. 450"
             value={draft}
+            disabled={disabled}
             onChange={(e) => {
               const cleaned = e.target.value
                 .replace(/[^\d.]/g, "")
@@ -115,7 +118,7 @@ export default function MissingPurchasePriceField({
           />
           <button
             type="button"
-            disabled={saving}
+            disabled={saving || disabled}
             onClick={handleSave}
             className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md bg-red-600 hover:bg-red-700 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
           >
