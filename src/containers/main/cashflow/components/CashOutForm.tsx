@@ -40,7 +40,7 @@ interface CashOutFormProps {
   jobs: any[];
   workStages: any[];
   units: any[];
-  onSubmit: (data: CashOutFormInputs) => Promise<void>;
+  onSubmit: (data: CashOutFormInputs) => Promise<boolean | void>;
   submitting: boolean;
   editData?: any;
   onCancelEdit?: () => void;
@@ -146,14 +146,24 @@ export default function CashOutForm({
         editData.vendorType === "transportation" ||
         editData.isTransportation === true;
       const qty = editData.quantity ? Number(editData.quantity) : 0;
-      // List/API edit payloads expose amount as grand total (qty ? unit rate)
-      const total = editData.amount ? Number(editData.amount) : 0;
-      const unitPrice =
-        !isLabourEdit && !isTransportEdit && qty > 0 && total > 0
-          ? divideMoney(total, qty)
+      // Prefer stored unit price. List `amount` is paid+remaining and can lag
+      // behind quantity × unit rate after an edit.
+      const storedUnit =
+        editData.unitAmount !== undefined && editData.unitAmount !== null
+          ? Number(editData.unitAmount)
+          : NaN;
+      const totalFromList = editData.amount ? Number(editData.amount) : 0;
+      const unitPrice = Number.isFinite(storedUnit) && storedUnit > 0
+        ? storedUnit
+        : !isLabourEdit && !isTransportEdit && qty > 0 && totalFromList > 0
+          ? divideMoney(totalFromList, qty)
           : isTransportEdit
-            ? total
+            ? totalFromList
             : 0;
+      const total =
+        !isLabourEdit && !isTransportEdit && qty > 0 && unitPrice > 0
+          ? multiplyMoney(qty, unitPrice)
+          : unitPrice || totalFromList;
 
       reset({
         projectId: editData.projectId || "",
@@ -202,7 +212,8 @@ export default function CashOutForm({
   }, [editData, reset, loggedInName]);
 
   const handleFormSubmit = async (data: CashOutFormInputs) => {
-    await onSubmit({ ...data, enteredBy: loggedInName || data.enteredBy });
+    const saved = await onSubmit({ ...data, enteredBy: loggedInName || data.enteredBy });
+    if (editData && saved === false) return;
     reset({
       projectId: "",
       vendorMode: "vendor",

@@ -363,12 +363,11 @@ export default function Cashflow() {
     } else if (data.paymentSource === "Credit") {
       paymentDetails.paidAmount = 0;
       paymentDetails.remainingAmount = total;
-    } else if (
-      data.paymentSource === "Cash" ||
-      data.paymentSource === "Advance"
-    ) {
+    } else {
+      // Source of Payment is hidden, so treat the expense as fully paid at the new total.
       paymentDetails.paidAmount = total;
       paymentDetails.remainingAmount = 0;
+      paymentDetails.status = "Resolved";
     }
 
     const payload = {
@@ -385,17 +384,21 @@ export default function Cashflow() {
       amount: unitAmount,
       ...paymentDetails,
     };
+    let saved = false;
     if (editDataOut) {
-      await useCashflow().editCashOut(editDataOut.id, payload, () => {
+      const response = await useCashflow().editCashOut(editDataOut.id, payload, () => {
         setEditDataOut(null);
         refreshTransactions();
       });
+      saved = Boolean(response);
     } else {
-      await recordCashOut(payload, () => {
+      const response = await recordCashOut(payload, () => {
         refreshTransactions();
       });
+      saved = Boolean(response);
     }
     setSubmittingOut(false);
+    return saved;
   };
 
   const handleEdit = (tx: any) => {
