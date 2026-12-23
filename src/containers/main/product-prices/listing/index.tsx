@@ -647,8 +647,8 @@ export default function ProductPricesListing() {
                   {groups.map((group, index) => {
                     const isExpanded = !!expanded[group.productId];
                     const variantCount = group.variants.length;
-                    const ratesSet = group.variants.filter(
-                      (v) => !!priceMap[v.skuKey],
+                    const ratesSet = group.variants.filter((v) =>
+                      hasErpPrice(priceMap[v.skuKey]),
                     ).length;
                     const allSet = ratesSet === variantCount;
 
