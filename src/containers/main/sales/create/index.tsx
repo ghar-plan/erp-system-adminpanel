@@ -386,7 +386,7 @@ export default function SaleCreate() {
       const key = skuMapKey(productId, variantId);
       if (catalogCostBySku[key] !== undefined) return;
       setCatalogCostBySku((prev) => ({ ...prev, [key]: undefined }));
-      getCurrentRate(productId, variantId, item.variantName, true).then((rate) => {
+      getCurrentRate(productId, variantId, item.variantName).then((rate) => {
         setCatalogCostBySku((prev) => ({ ...prev, [key]: rate }));
       });
     });
@@ -474,7 +474,7 @@ export default function SaleCreate() {
 
     if (pid && catalogCostBySku[key] === undefined) {
       setCatalogCostBySku((prev) => ({ ...prev, [key]: undefined }));
-      const cost = await getCurrentRate(pid, variantId, value.variantName, true);
+      const cost = await getCurrentRate(pid, variantId, value.variantName);
       setCatalogCostBySku((prev) => ({ ...prev, [key]: cost }));
     }
   };

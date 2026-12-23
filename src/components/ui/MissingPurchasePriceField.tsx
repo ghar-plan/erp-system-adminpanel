@@ -79,7 +79,7 @@ export default function MissingPurchasePriceField({
         />
         <div className="min-w-0">
           <p className="text-xs font-bold text-red-700 dark:text-red-400 uppercase tracking-wider">
-            Purchase price not set
+            Product cost not set
           </p>
           <p className="text-[11px] text-red-700/80 dark:text-red-400/80 mt-0.5">
             {productName
