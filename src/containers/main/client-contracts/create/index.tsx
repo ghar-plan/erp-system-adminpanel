@@ -7,6 +7,7 @@ import useClientContracts from "../useHooks";
 import useProjects from "../../projects/useHooks";
 import { IoArrowBackOutline } from "react-icons/io5";
 import { getFilePathWithBackendUrl } from "@/utils/helpers/common/http-methods";
+import { downloadPdfFromUrl } from "@/utils/helpers/common/download-pdf";
 import { errorToaster } from "@/utils/helpers/common/alert-service";
 import { MAX_CLIENT_CONTRACT_PDF_BYTES } from "../document-kind";
 
@@ -308,15 +309,16 @@ export default function ClientContractCreate() {
                 PDF attached
               </span>
               {opts.pdfUrl ? (
-                <a
-                  href={opts.pdfUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={(e) => e.stopPropagation()}
-                  className="text-xs text-primary font-semibold hover:underline"
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    downloadPdfFromUrl(opts.pdfUrl, opts.label);
+                  }}
+                  className="text-xs text-primary font-semibold hover:underline cursor-pointer"
                 >
-                  View PDF
-                </a>
+                  Download PDF
+                </button>
               ) : (
                 <span className="text-[10px] text-muted-foreground">
                   Click to replace

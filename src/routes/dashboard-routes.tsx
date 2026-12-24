@@ -28,6 +28,7 @@ import ContractCreate from "@/containers/main/contracts/create";
 import ContractEdit from "@/containers/main/contracts/edit";
 import ClientContractsListing from "@/containers/main/client-contracts/listing";
 import ClientContractCreate from "@/containers/main/client-contracts/create";
+import ClientContractView from "@/containers/main/client-contracts/view";
 import ClientContractEdit from "@/containers/main/client-contracts/edit";
 import RolesListing from "@/containers/main/roles/listing";
 import RoleEdit from "@/containers/main/roles/edit";
@@ -277,6 +278,10 @@ const DashboardRoutes = () => {
         <Route
           path={siteRoutes.clientContractsCreate}
           element={guard(<ClientContractCreate />, PERMISSIONS.CONTRACTS_CREATE)}
+        />
+        <Route
+          path={siteRoutes.clientContractsView}
+          element={guard(<ClientContractView />, PERMISSIONS.CONTRACTS_READ)}
         />
         <Route
           path={siteRoutes.clientContractsEdit}

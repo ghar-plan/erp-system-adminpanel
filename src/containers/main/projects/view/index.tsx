@@ -28,6 +28,7 @@ import {
   paymentPlanLabel,
 } from "@/utils/helpers/models/projects/project.dto";
 import { getFilePathWithBackendUrl } from "@/utils/helpers/common/http-methods";
+import { downloadPdfFromUrl } from "@/utils/helpers/common/download-pdf";
 import { Can, CanIf } from "@/components/auth/Can";
 import { PERMISSIONS } from "@/utils/helpers/permissions/permission-constants";
 import ProjectTimeline from "./ProjectTimeline";
@@ -559,15 +560,19 @@ export default function ProjectsView() {
                     </div>
                     <div className="flex flex-wrap gap-2">
                       {pdfUrl ? (
-                        <a
-                          href={pdfUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center justify-center gap-1.5 h-9 px-4 rounded-md bg-primary text-white text-sm font-semibold hover:opacity-95 shrink-0"
+                        <button
+                          type="button"
+                          onClick={() =>
+                            downloadPdfFromUrl(
+                              pdfUrl,
+                              `${project?.siteName || "project"}_${title}`,
+                            )
+                          }
+                          className="inline-flex items-center justify-center gap-1.5 h-9 px-4 rounded-md bg-primary text-white text-sm font-semibold hover:opacity-95 shrink-0 cursor-pointer"
                         >
                           <FileText size={15} />
-                          View PDF
-                        </a>
+                          Download PDF
+                        </button>
                       ) : (
                         <span className="text-sm text-muted-foreground">
                           No file

@@ -6,6 +6,7 @@ import useClientContracts from "../useHooks";
 import useProjects from "../../projects/useHooks";
 import { IoArrowBackOutline } from "react-icons/io5";
 import { getFilePathWithBackendUrl } from "@/utils/helpers/common/http-methods";
+import { downloadPdfFromUrl } from "@/utils/helpers/common/download-pdf";
 import {
   errorToaster,
   successToaster,
@@ -392,14 +393,13 @@ export default function ClientContractEdit() {
             </span>
             <div className="flex flex-wrap items-center justify-center gap-2">
               {opts.pdfUrl ? (
-                <a
-                  href={opts.pdfUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-xs text-primary font-semibold hover:underline"
+                <button
+                  type="button"
+                  onClick={() => downloadPdfFromUrl(opts.pdfUrl, opts.label)}
+                  className="text-xs text-primary font-semibold hover:underline cursor-pointer"
                 >
-                  View PDF
-                </a>
+                  Download PDF
+                </button>
               ) : null}
               <button
                 type="button"

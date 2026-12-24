@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Plus, Search, Pencil, Trash2, FileText } from "lucide-react";
+import { Plus, Search, Pencil, Eye } from "lucide-react";
 import useClientContracts from "../useHooks";
 import Pagination from "@/components/particles/table/pagination";
 import DataNotFound from "@/components/particles/table/data-not-found";
@@ -8,9 +8,8 @@ import Button from "@/components/ui/Button";
 import { Can } from "@/components/auth/Can";
 import { usePermissions } from "@/hooks/usePermissions";
 import { PERMISSIONS } from "@/utils/helpers/permissions/permission-constants";
-import { getFilePathWithBackendUrl } from "@/utils/helpers/common/http-methods";
 import { siteRoutes } from "@/utils/helpers/enums/routes.enum";
-import { resolveClientDocumentLabel } from "../document-kind";
+import { groupClientContractsByProject } from "../document-kind";
 import {
   CONSTRUCTION_CLIENT_CONTRACTS_FILTERS_KEY,
   loadListFilters,
@@ -25,12 +24,11 @@ interface ClientContractFilters {
 
 export default function ClientContractsListing() {
   const { hasPermission } = usePermissions();
-  const { getClientContracts, deleteClientContract } = useClientContracts();
+  const { getAllClientContracts } = useClientContracts();
+  const canRead = hasPermission(PERMISSIONS.CONTRACTS_READ);
   const canUpdate = hasPermission(PERMISSIONS.CONTRACTS_UPDATE);
-  const canDelete = hasPermission(PERMISSIONS.CONTRACTS_DELETE);
-  const showActions = canUpdate || canDelete;
+  const showActions = canRead || canUpdate;
   const [contracts, setContracts] = useState<any[]>([]);
-  const [totalElements, setTotalElements] = useState(0);
   const savedFilters = loadListFilters(
     CONSTRUCTION_CLIENT_CONTRACTS_FILTERS_KEY,
     {
@@ -57,52 +55,52 @@ export default function ClientContractsListing() {
     });
   }, [filters, searchVal]);
 
-  const fetchContracts = (currentFilters: ClientContractFilters) => {
-    const queryParams: any = {
-      limit: currentFilters.limit,
-      offset: (currentFilters.page - 1) * currentFilters.limit,
-    };
-    if (currentFilters.search) queryParams.search = currentFilters.search;
-    getClientContracts(setContracts, queryParams, setTotalElements);
+  const fetchContracts = async () => {
+    const data = await getAllClientContracts();
+    setContracts(Array.isArray(data) ? data : []);
   };
 
   useEffect(() => {
-    fetchContracts(filters);
+    fetchContracts();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const groupedProjects = useMemo(() => {
+    const grouped = groupClientContractsByProject(contracts);
+    const query = filters.search.trim().toLowerCase();
+    if (!query) return grouped;
+    return grouped.filter((group) =>
+      group.projectName.toLowerCase().includes(query),
+    );
+  }, [contracts, filters.search]);
+
+  const totalElements = groupedProjects.length;
+  const pagedProjects = groupedProjects.slice(
+    (filters.page - 1) * filters.limit,
+    filters.page * filters.limit,
+  );
+
   const handleApplyFilters = () => {
-    const updatedFilters = { ...filters, search: searchVal, page: 1 };
-    setFilters(updatedFilters);
-    fetchContracts(updatedFilters);
+    setFilters((prev) => ({ ...prev, search: searchVal, page: 1 }));
+    fetchContracts();
   };
 
   const handleResetFilters = () => {
     setSearchVal("");
-    const cleared = {
+    setFilters({
       search: "",
       page: 1,
       limit: 10,
-    };
-    setFilters(cleared);
-    fetchContracts(cleared);
+    });
+    fetchContracts();
   };
 
   const onPageChange = (pageInfo: { selected: number; limit: number }) => {
-    const nextPage = pageInfo.selected + 1;
     setFilters((prev) => ({
       ...prev,
-      page: nextPage,
+      page: pageInfo.selected + 1,
       limit: pageInfo.limit,
     }));
-    fetchContracts({
-      ...filters,
-      page: nextPage,
-      limit: pageInfo.limit,
-    });
-  };
-
-  const handleDelete = async (id: string) => {
-    await deleteClientContract(id, () => fetchContracts(filters));
   };
 
   const formatDate = (dateString: string | Date) => {
@@ -121,8 +119,6 @@ export default function ClientContractsListing() {
   const columns = [
     "Sr No.",
     "Project",
-    "Document",
-    "PDF",
     "Date",
     ...(showActions ? ["Actions"] : []),
   ];
@@ -194,7 +190,7 @@ export default function ClientContractsListing() {
       </div>
 
       <div className="w-full flex flex-col gap-4">
-        {contracts.length > 0 ? (
+        {pagedProjects.length > 0 ? (
           <div className="bg-card rounded-xl border border-border-main overflow-hidden shadow-xs animate-slide-up">
             <div className="overflow-x-auto">
               <table className="min-w-full divide-y divide-border-main">
@@ -212,67 +208,50 @@ export default function ClientContractsListing() {
                 </thead>
 
                 <tbody className="divide-y divide-border-main bg-card text-foreground">
-                  {contracts.map((contract, index) => {
-                    const pdfUrl = contract.media?.url
-                      ? getFilePathWithBackendUrl(contract.media.url)
-                      : "";
-                    return (
-                      <tr
-                        key={contract.id}
-                        className="hover:bg-muted-foreground/5 transition-colors"
-                      >
-                        <td className="table-td">
-                          {(filters.page - 1) * filters.limit + index + 1}
+                  {pagedProjects.map((group, index) => (
+                    <tr
+                      key={group.projectId}
+                      className="hover:bg-muted-foreground/5 transition-colors"
+                    >
+                      <td className="table-td">
+                        {(filters.page - 1) * filters.limit + index + 1}
+                      </td>
+                      <td className="table-td font-semibold text-foreground">
+                        {group.projectName}
+                      </td>
+                      <td className="table-td">{formatDate(group.latestDate)}</td>
+                      {showActions ? (
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className="flex gap-2">
+                            {canRead ? (
+                              <Link
+                                to={siteRoutes.clientContractsView.replace(
+                                  ":id",
+                                  group.projectId,
+                                )}
+                                className="btn-action-view"
+                                title="View Client Contract"
+                              >
+                                <Eye size={16} />
+                              </Link>
+                            ) : null}
+                            {canUpdate ? (
+                              <Link
+                                to={siteRoutes.clientContractsEdit.replace(
+                                  ":id",
+                                  group.editId,
+                                )}
+                                className="btn-action-edit"
+                                title="Edit Client Contract"
+                              >
+                                <Pencil size={16} />
+                              </Link>
+                            ) : null}
+                          </div>
                         </td>
-                        <td className="table-td font-semibold text-foreground">
-                          {contract.project?.siteName || "—"}
-                        </td>
-                        <td className="table-td font-semibold text-foreground">
-                          {resolveClientDocumentLabel(contract)}
-                        </td>
-                        <td className="table-td">
-                          {pdfUrl ? (
-                            <a
-                              href={pdfUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1.5 text-primary font-semibold hover:underline"
-                            >
-                              <FileText size={15} />
-                              View PDF
-                            </a>
-                          ) : (
-                            "—"
-                          )}
-                        </td>
-                        <td className="table-td">{formatDate(contract.created_at)}</td>
-                        {showActions ? (
-                          <td className="px-6 py-4 whitespace-nowrap">
-                            <div className="flex gap-2">
-                              {canUpdate ? (
-                                <Link
-                                  to={`/client-contracts/edit/${contract.id}`}
-                                  className="btn-action-edit"
-                                  title="Edit Client Contract"
-                                >
-                                  <Pencil size={16} />
-                                </Link>
-                              ) : null}
-                              {canDelete ? (
-                                <button
-                                  onClick={() => handleDelete(contract.id)}
-                                  className="btn-action-delete"
-                                  title="Delete"
-                                >
-                                  <Trash2 size={16} />
-                                </button>
-                              ) : null}
-                            </div>
-                          </td>
-                        ) : null}
-                      </tr>
-                    );
-                  })}
+                      ) : null}
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>

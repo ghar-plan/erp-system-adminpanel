@@ -29,6 +29,7 @@ export enum siteRoutes {
   contractsEdit = "/contracts/edit/:id",
   clientContracts = "/client-contracts",
   clientContractsCreate = "/client-contracts/create",
+  clientContractsView = "/client-contracts/view/:id",
   clientContractsEdit = "/client-contracts/edit/:id",
   roles = "/roles",
   rolesCreate = "/roles/create",

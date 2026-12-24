@@ -132,6 +132,33 @@ const useClientContracts = () => {
     }
   };
 
+  const deleteClientContractsForProject = async (
+    ids: string[],
+    projectName: string,
+    callback?: Function,
+  ) => {
+    if (!ids.length) return;
+    const result = await confirmationPopup(
+      `Delete Client Contract`,
+      `Are you sure you want to delete all client contract documents for ${projectName}? This action cannot be undone.`,
+    );
+    if (!result.isConfirmed) return;
+
+    for (const id of ids) {
+      const response = await Contracts_APIS.delete(id);
+      if (!response?.status) {
+        errorToaster(
+          response?.message || "Failed to delete one of the client documents",
+        );
+        callback?.();
+        return;
+      }
+    }
+
+    successToaster("Client contract documents deleted successfully");
+    callback?.();
+  };
+
   const uploadContractPdf = async (file: File) => {
     const formData = new FormData();
     formData.append("files", file);
@@ -157,6 +184,7 @@ const useClientContracts = () => {
     updateClientContract,
     updateClientContractSilent,
     deleteClientContract,
+    deleteClientContractsForProject,
     uploadContractPdf,
   };
 };
