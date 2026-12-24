@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Wallet } from "lucide-react";
 import useCommerceCashflow from "./useHooks";
@@ -88,6 +88,21 @@ export default function CommerceCashflow() {
   const [submittingOut, setSubmittingOut] = useState(false);
   const [editDataIn, setEditDataIn] = useState<any>(null);
   const [editDataOut, setEditDataOut] = useState<any>(null);
+  const formsSectionRef = useRef<HTMLDivElement>(null);
+  const cashInFormRef = useRef<HTMLDivElement>(null);
+  const cashOutFormRef = useRef<HTMLDivElement>(null);
+
+  const scrollEditFormIntoView = (type: "in" | "out") => {
+    // Main layout scrolls inside <main>, not window
+    requestAnimationFrame(() => {
+      const target =
+        type === "in" ? cashInFormRef.current : cashOutFormRef.current;
+      (target || formsSectionRef.current)?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    });
+  };
 
   const savedFilters = loadListFilters(
     COMMERCE_CASHFLOW_FILTERS_KEY,
@@ -205,7 +220,7 @@ export default function CommerceCashflow() {
       }
       setEditDataOut(null);
       setEditDataIn(data);
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      scrollEditFormIntoView("in");
     });
   };
 
@@ -221,7 +236,7 @@ export default function CommerceCashflow() {
       }
       setEditDataIn(null);
       setEditDataOut(data);
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      scrollEditFormIntoView("out");
     });
   };
 
@@ -303,7 +318,10 @@ export default function CommerceCashflow() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+      <div
+        ref={formsSectionRef}
+        className="grid grid-cols-1 xl:grid-cols-2 gap-6 scroll-mt-4"
+      >
         <CanIf
           permissions={[
             PERMISSIONS.COMMERCE_CASH_FLOW_IN,
@@ -318,16 +336,18 @@ export default function CommerceCashflow() {
           }
         >
           {canCashIn ? (
-            <CashInForm
-              sales={sales}
-              onSubmit={handleCashIn}
-              submitting={submittingIn}
-              editData={editDataIn}
-              onCancelEdit={() => {
-                setEditDataIn(null);
-                clearEditParams();
-              }}
-            />
+            <div ref={cashInFormRef} className="scroll-mt-4">
+              <CashInForm
+                sales={sales}
+                onSubmit={handleCashIn}
+                submitting={submittingIn}
+                editData={editDataIn}
+                onCancelEdit={() => {
+                  setEditDataIn(null);
+                  clearEditParams();
+                }}
+              />
+            </div>
           ) : null}
         </CanIf>
 
@@ -345,16 +365,18 @@ export default function CommerceCashflow() {
           }
         >
           {canCashOut ? (
-            <CashOutForm
-              purchases={purchases}
-              onSubmit={handleCashOut}
-              submitting={submittingOut}
-              editData={editDataOut}
-              onCancelEdit={() => {
-                setEditDataOut(null);
-                clearEditParams();
-              }}
-            />
+            <div ref={cashOutFormRef} className="scroll-mt-4">
+              <CashOutForm
+                purchases={purchases}
+                onSubmit={handleCashOut}
+                submitting={submittingOut}
+                editData={editDataOut}
+                onCancelEdit={() => {
+                  setEditDataOut(null);
+                  clearEditParams();
+                }}
+              />
+            </div>
           ) : null}
         </CanIf>
       </div>
