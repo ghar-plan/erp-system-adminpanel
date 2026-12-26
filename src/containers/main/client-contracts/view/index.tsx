@@ -1,26 +1,65 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Download, FileText, Pencil } from "lucide-react";
+import {
+  Building2,
+  Calendar,
+  Download,
+  FileText,
+  MapPin,
+  Pencil,
+  Phone,
+  UserRound,
+} from "lucide-react";
 import { IoArrowBackOutline } from "react-icons/io5";
 import useClientContracts from "../useHooks";
+import useProjects from "../../projects/useHooks";
 import { Can } from "@/components/auth/Can";
 import { usePermissions } from "@/hooks/usePermissions";
 import { PERMISSIONS } from "@/utils/helpers/permissions/permission-constants";
 import { getFilePathWithBackendUrl } from "@/utils/helpers/common/http-methods";
 import { downloadPdfFromUrl } from "@/utils/helpers/common/download-pdf";
 import { siteRoutes } from "@/utils/helpers/enums/routes.enum";
+import { Project } from "@/utils/helpers/models/projects/project.dto";
 import {
   resolveClientDocumentLabel,
   sortClientDocuments,
 } from "../document-kind";
+
+function InfoField({
+  icon,
+  label,
+  value,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value?: string | null;
+}) {
+  return (
+    <div className="flex items-start gap-3">
+      <div className="p-2.5 rounded-lg bg-primary/10 text-primary shrink-0">
+        {icon}
+      </div>
+      <div className="min-w-0">
+        <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground block">
+          {label}
+        </span>
+        <span className="text-sm font-semibold text-foreground mt-0.5 block break-words">
+          {value || "--"}
+        </span>
+      </div>
+    </div>
+  );
+}
 
 export default function ClientContractView() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { hasPermission } = usePermissions();
   const { getAllClientContracts } = useClientContracts();
+  const { getProjectById } = useProjects();
   const canUpdate = hasPermission(PERMISSIONS.CONTRACTS_UPDATE);
   const [documents, setDocuments] = useState<any[]>([]);
+  const [project, setProject] = useState<Project | null>(null);
   const [loading, setLoading] = useState(true);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
@@ -32,6 +71,7 @@ export default function ClientContractView() {
       (contract: any) => (contract.projectId || contract.project?.id) === id,
     );
     setDocuments(sortClientDocuments(projectDocs));
+    await getProjectById(id, setProject);
     setLoading(false);
   };
 
@@ -40,15 +80,9 @@ export default function ClientContractView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
-  const projectName = documents[0]?.project?.siteName || "Client Contract";
+  const projectName =
+    project?.siteName || documents[0]?.project?.siteName || "Client Contract";
   const editId = documents[0]?.id;
-  const latestDate = useMemo(() => {
-    if (!documents.length) return null;
-    return documents.reduce((latest, doc) => {
-      const current = new Date(doc.created_at).getTime();
-      return current > latest ? current : latest;
-    }, 0);
-  }, [documents]);
 
   const formatDate = (dateString?: string | Date | null) => {
     if (!dateString) return "—";
@@ -60,6 +94,20 @@ export default function ClientContractView() {
       });
     } catch (e) {
       return "—";
+    }
+  };
+
+  const formatStartDate = (dateString?: string | Date | null) => {
+    if (!dateString) return "--";
+    try {
+      return new Date(dateString).toLocaleDateString("en-US", {
+        weekday: "long",
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+      });
+    } catch (e) {
+      return "--";
     }
   };
 
@@ -122,23 +170,44 @@ export default function ClientContractView() {
         ) : null}
       </div>
 
-      <div className="bg-card border border-border-main rounded-xl shadow-xs p-6 space-y-5 animate-slide-up">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-              Project
-            </p>
-            <p className="text-sm font-semibold text-foreground mt-1">
-              {projectName}
-            </p>
-          </div>
-          <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-              Last Updated
-            </p>
-            <p className="text-sm font-semibold text-foreground mt-1">
-              {formatDate(latestDate ? new Date(latestDate) : null)}
-            </p>
+      <div className="bg-card border border-border-main rounded-xl shadow-xs p-6 space-y-6 animate-slide-up">
+        <div className="space-y-4">
+          <h3 className="text-sm font-bold text-foreground">
+            Project Information
+          </h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <InfoField
+              icon={<Building2 size={20} />}
+              label="Site Name"
+              value={project?.siteName || documents[0]?.project?.siteName}
+            />
+            <InfoField
+              icon={<UserRound size={20} />}
+              label="Client Name"
+              value={project?.client?.fullName}
+            />
+            <InfoField
+              icon={<Phone size={20} />}
+              label="Client Mobile Number"
+              value={project?.client?.phone}
+            />
+            <InfoField
+              icon={<MapPin size={20} />}
+              label="Region / City"
+              value={project?.region || documents[0]?.project?.region}
+            />
+            <InfoField
+              icon={<MapPin size={20} />}
+              label="Subregion"
+              value={project?.subregion || documents[0]?.project?.subregion}
+            />
+            <InfoField
+              icon={<Calendar size={20} />}
+              label="Start Date"
+              value={formatStartDate(
+                project?.startDate || documents[0]?.project?.startDate,
+              )}
+            />
           </div>
         </div>
 
