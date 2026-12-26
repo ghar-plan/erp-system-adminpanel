@@ -80,15 +80,19 @@ export default function ClientContractEdit() {
   const fileRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
   useEffect(() => {
+    let cancelled = false;
+
     const load = async () => {
       getAllProjects(setProjects);
       if (!id) return;
 
       await getClientContractById(id, async (seed: any) => {
+        if (cancelled) return;
         const pid = seed.projectId || seed.project?.id || "";
         setProjectId(pid);
 
         const all = await getAllClientContracts();
+        if (cancelled) return;
         const projectDocs = (all || []).filter(
           (c: any) => (c.projectId || c.project?.id) === pid,
         );
@@ -132,6 +136,10 @@ export default function ClientContractEdit() {
       });
     };
     load();
+
+    return () => {
+      cancelled = true;
+    };
   }, [id]);
 
   const validatePdfFile = (file: File) => {
@@ -476,7 +484,7 @@ export default function ClientContractEdit() {
             <select
               className="common-input w-full"
               value={projectId}
-              onChange={(e) => setProjectId(e.target.value)}
+              disabled
             >
               <option value="">Select Project</option>
               {projects.map((project) => (
