@@ -311,8 +311,8 @@ export default function SaleCreate() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, isEditMode]);
 
-  // Prefill empty prices when customer type changes (keep existing prices on edit load).
-  // Named customers and pickup points always take the customer-type price.
+  // Prefill empty prices when customer type changes (keep existing prices on edit).
+  // Named customers and pickup points take the customer-type price on new sales.
   useEffect(() => {
     if (!customerTypeId) {
       prevCustomerTypeIdRef.current = "";
@@ -332,6 +332,8 @@ export default function SaleCreate() {
       if (!item?.productId || item?.variantRequired) return;
       const currentRate = Number(item.rate);
       const hasPrice = Number.isFinite(currentRate) && currentRate > 0;
+      // Correcting the customer on an existing sale must keep the recorded rates.
+      if (isEditMode && hasPrice) return;
       if (hasPrice && !(customerTypeChanged && !walkInSale)) return;
       setLoadingRateIndex(index);
       getProductRate(
@@ -350,7 +352,7 @@ export default function SaleCreate() {
       );
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [customerTypeId, customerTypes]);
+  }, [customerTypeId, customerTypes, isEditMode]);
 
   // Load stock for each selected product
   useEffect(() => {
