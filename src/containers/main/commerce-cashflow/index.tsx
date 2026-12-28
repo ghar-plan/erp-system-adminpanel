@@ -44,7 +44,7 @@ const emptyFilters: HistoryFilters = {
 
 export default function CommerceCashflow() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { hasAnyPermission } = usePermissions();
+  const { hasAnyPermission, isSuperAdmin } = usePermissions();
   const canRead = hasAnyPermission([
     PERMISSIONS.COMMERCE_CASH_FLOW_READ,
     PERMISSIONS.COMMERCE_CASH_FLOW_IN,
@@ -209,6 +209,7 @@ export default function CommerceCashflow() {
   };
 
   const startEditIn = async (id: string) => {
+    if (!isSuperAdmin) return;
     await getInById(id, (data: any) => {
       if (!data) {
         errorToaster("Cash in entry not found");
@@ -225,6 +226,7 @@ export default function CommerceCashflow() {
   };
 
   const startEditOut = async (id: string) => {
+    if (!isSuperAdmin) return;
     await getOutById(id, (data: any) => {
       if (!data) {
         errorToaster("Cash out entry not found");
@@ -246,7 +248,7 @@ export default function CommerceCashflow() {
     if (editIn) startEditIn(editIn);
     else if (editOut) startEditOut(editOut);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchParams]);
+  }, [searchParams, isSuperAdmin]);
 
   const handleCashIn = async (data: CommerceCashInFormInputs) => {
     setSubmittingIn(true);

@@ -9,6 +9,7 @@ type PermissionGuardProps = {
   permissions?: string[];
   mode?: PermissionMode;
   explicit?: boolean;
+  superAdminOnly?: boolean;
   redirectTo?: string;
 };
 
@@ -18,12 +19,18 @@ export default function PermissionGuard({
   permissions,
   mode = "any",
   explicit = false,
+  superAdminOnly = false,
   redirectTo = siteRoutes.unauthorized,
 }: PermissionGuardProps) {
-  const { can, hasExplicitPermission, isSessionReady } = usePermissions();
+  const { can, hasExplicitPermission, isSessionReady, isSuperAdmin } =
+    usePermissions();
 
   if (!isSessionReady) {
     return null;
+  }
+
+  if (superAdminOnly && !isSuperAdmin) {
+    return <Navigate to={redirectTo} replace />;
   }
 
   const required =

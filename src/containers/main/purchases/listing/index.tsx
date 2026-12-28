@@ -114,12 +114,12 @@ const resolvePurchaseState = (searchParams: URLSearchParams) => {
 
 export default function PurchasesListing() {
   const [searchParams] = useSearchParams();
-  const { hasPermission } = usePermissions();
+  const { hasPermission, isSuperAdmin } = usePermissions();
   const { getUser } = useStore();
   const { getPurchases, deletePurchase, getPurchaseSuppliers, getBrands } =
     usePurchases();
   const canView = hasPermission(PERMISSIONS.PURCHASES_READ);
-  const canUpdate = hasPermission(PERMISSIONS.PURCHASES_UPDATE);
+  const canUpdate = isSuperAdmin;
   const canDelete = hasPermission(PERMISSIONS.PURCHASES_DELETE);
   const showActions = canView || canUpdate || canDelete;
   const canViewPurchasePrice = canAccessPurchasePrice(getUser()?.email);

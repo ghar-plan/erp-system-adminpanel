@@ -29,8 +29,7 @@ import {
 } from "@/utils/helpers/models/sales/sale.dto";
 import { formatMoney } from "@/utils/helpers/models/purchases/purchase.dto";
 import { customerTypeCategoryLabel } from "@/utils/helpers/models/customer-types/customer-type.dto";
-import { Can } from "@/components/auth/Can";
-import { PERMISSIONS } from "@/utils/helpers/permissions/permission-constants";
+import { usePermissions } from "@/hooks/usePermissions";
 import { isErpAdminEmail } from "@/utils/helpers/permissions/erp-admin-access";
 import useStore from "@/hooks/useStore";
 import { siteRoutes } from "@/utils/helpers/enums/routes.enum";
@@ -39,6 +38,7 @@ export default function SaleView() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { getUser } = useStore();
+  const { isSuperAdmin } = usePermissions();
   const { getSaleById } = useSales();
   const { getInBySale } = useCommerceCashflow();
   const [sale, setSale] = useState<Sale | null>(null);
@@ -120,7 +120,7 @@ export default function SaleView() {
             ) : null}
           </Can>
           */}
-          <Can permission={PERMISSIONS.SALES_UPDATE}>
+          {isSuperAdmin ? (
             <Link
               to={`/sales/edit/${sale.id}`}
               className="flex items-center gap-2 px-5 py-2.5 rounded-lg bg-primary hover:opacity-90 font-bold text-white transition-all duration-200 shadow-sm hover:shadow-md cursor-pointer whitespace-nowrap text-sm"
@@ -128,7 +128,7 @@ export default function SaleView() {
               <Pencil size={16} />
               Edit Sale
             </Link>
-          </Can>
+          ) : null}
         </div>
       </div>
 

@@ -13,7 +13,6 @@ import {
   Pencil,
 } from "lucide-react";
 import { usePermissions } from "@/hooks/usePermissions";
-import { PERMISSIONS } from "@/utils/helpers/permissions/permission-constants";
 import { IoArrowBackOutline } from "react-icons/io5";
 import useCommerceCashflow from "../useHooks";
 import { siteRoutes } from "@/utils/helpers/enums/routes.enum";
@@ -64,19 +63,9 @@ export default function CommerceCashflowView() {
   const { id, type } = useParams<{ id: string; type: string }>();
   const navigate = useNavigate();
   const { getInById, getOutById } = useCommerceCashflow();
-  const { hasAnyPermission } = usePermissions();
+  const { isSuperAdmin } = usePermissions();
   const isCashOut = type === "out";
-  const canEdit = isCashOut
-    ? hasAnyPermission([
-        PERMISSIONS.COMMERCE_CASH_FLOW_OUT,
-        PERMISSIONS.PURCHASES_CREATE,
-        PERMISSIONS.PURCHASES_UPDATE,
-      ])
-    : hasAnyPermission([
-        PERMISSIONS.COMMERCE_CASH_FLOW_IN,
-        PERMISSIONS.SALES_CREATE,
-        PERMISSIONS.SALES_UPDATE,
-      ]);
+  const canEdit = isSuperAdmin;
   const [entry, setEntry] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const installmentLabel = String(entry?.installment || "").toLowerCase();

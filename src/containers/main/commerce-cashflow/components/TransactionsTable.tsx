@@ -2,7 +2,6 @@ import { Link } from "react-router-dom";
 import { ArrowDownCircle, ArrowUpCircle, Eye } from "lucide-react";
 import Button from "@/components/ui/Button";
 import { usePermissions } from "@/hooks/usePermissions";
-import { PERMISSIONS } from "@/utils/helpers/permissions/permission-constants";
 
 interface CommerceTx {
   id: string;
@@ -81,17 +80,9 @@ export default function TransactionsTable({
   onResetFilters,
   onEdit,
 }: TransactionsTableProps) {
-  const { hasAnyPermission } = usePermissions();
-  const canEditCashIn = hasAnyPermission([
-    PERMISSIONS.COMMERCE_CASH_FLOW_IN,
-    PERMISSIONS.SALES_CREATE,
-    PERMISSIONS.SALES_UPDATE,
-  ]);
-  const canEditCashOut = hasAnyPermission([
-    PERMISSIONS.COMMERCE_CASH_FLOW_OUT,
-    PERMISSIONS.PURCHASES_CREATE,
-    PERMISSIONS.PURCHASES_UPDATE,
-  ]);
+  const { isSuperAdmin } = usePermissions();
+  const canEditCashIn = isSuperAdmin;
+  const canEditCashOut = isSuperAdmin;
 
   return (
     <div className="bg-card border border-border-main rounded-xl shadow-xs overflow-hidden">

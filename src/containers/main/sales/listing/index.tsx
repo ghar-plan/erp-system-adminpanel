@@ -174,7 +174,7 @@ const resolveSalesState = (searchParams: URLSearchParams) => {
 
 export default function SalesListing() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { hasPermission } = usePermissions();
+  const { hasPermission, isSuperAdmin } = usePermissions();
   const { getUser } = useStore();
   const {
     getSales,
@@ -186,7 +186,7 @@ export default function SalesListing() {
     getVendors,
   } = useSales();
   const canView = hasPermission(PERMISSIONS.SALES_READ);
-  const canUpdate = hasPermission(PERMISSIONS.SALES_UPDATE);
+  const canUpdate = isSuperAdmin;
   const canDelete =
     hasPermission(PERMISSIONS.SALES_DELETE) &&
     isErpAdminEmail(getUser()?.email);

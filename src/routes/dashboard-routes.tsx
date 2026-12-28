@@ -519,7 +519,11 @@ const DashboardRoutes = () => {
         />
         <Route
           path={siteRoutes.purchasesEdit}
-          element={guard(<PurchaseEdit />, PERMISSIONS.PURCHASES_UPDATE)}
+          element={
+            <PermissionGuard superAdminOnly>
+              <PurchaseEdit />
+            </PermissionGuard>
+          }
         />
         <Route
           path={siteRoutes.customerTypes}
@@ -566,7 +570,11 @@ const DashboardRoutes = () => {
         />
         <Route
           path={siteRoutes.salesEdit}
-          element={guard(<SaleEdit />, PERMISSIONS.SALES_UPDATE)}
+          element={
+            <PermissionGuard superAdminOnly>
+              <SaleEdit />
+            </PermissionGuard>
+          }
         />
         <Route
           path={siteRoutes.commerceCashflowView}

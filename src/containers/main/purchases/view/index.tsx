@@ -24,8 +24,7 @@ import {
   formatPurchaseProductsLabel,
 } from "@/utils/helpers/models/purchases/purchase.dto";
 import { formatSkuLabel } from "@/utils/helpers/models/product-sku";
-import { Can } from "@/components/auth/Can";
-import { PERMISSIONS } from "@/utils/helpers/permissions/permission-constants";
+import { usePermissions } from "@/hooks/usePermissions";
 import { canAccessPurchasePrice } from "@/utils/helpers/permissions/purchase-price-access";
 import useStore from "@/hooks/useStore";
 import ExpiryStatusBadge from "@/components/ui/ExpiryStatusBadge";
@@ -39,6 +38,7 @@ export default function PurchaseView() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { getUser } = useStore();
+  const { isSuperAdmin } = usePermissions();
   const { getPurchaseById } = usePurchases();
   const { getOutByPurchase } = useCommerceCashflow();
   const [purchase, setPurchase] = useState<Purchase | null>(null);
@@ -133,7 +133,7 @@ export default function PurchaseView() {
             Purchase Overview
           </h1>
         </div>
-        <Can permission={PERMISSIONS.PURCHASES_UPDATE}>
+        {isSuperAdmin ? (
           <Link
             to={`/purchases/edit/${purchase.id}`}
             className="flex items-center gap-2 px-5 py-2.5 rounded-lg bg-primary hover:opacity-90 font-bold text-white transition-all duration-200 shadow-sm hover:shadow-md cursor-pointer whitespace-nowrap text-sm"
@@ -141,7 +141,7 @@ export default function PurchaseView() {
             <Pencil size={16} />
             Edit Purchase
           </Link>
-        </Can>
+        ) : null}
       </div>
 
       <hr className="border-border-main" />
