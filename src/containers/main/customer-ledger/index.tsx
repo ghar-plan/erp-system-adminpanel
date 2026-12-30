@@ -430,7 +430,7 @@ export default function CustomerLedger() {
         params: buildPdfParams(),
         fileName: buildPdfFileName(),
         shareTitle: `Ledger Statement — ${titleName}`,
-        shareText: `Ledger Statement for ${titleName} (${periodText})\nMaterial Supplied: ${formatMoney(summary.totalAmount)}\nCash In: ${formatMoney(summary.totalPayment)}\nReceivables: ${formatMoney(summary.totalBalance)}`,
+        shareText: `Ledger Statement for ${titleName} (${periodText})\nAmount: ${formatMoney(summary.totalAmount)}\nCash In: ${formatMoney(summary.totalPayment)}\nReceivables: ${formatMoney(summary.totalBalance)}`,
       });
     } finally {
       setSharingPdf(false);
@@ -669,7 +669,7 @@ export default function CustomerLedger() {
               <div className="flex items-center gap-2 text-muted-foreground mb-2">
                 <Package size={16} />
                 <span className="text-[10px] font-bold uppercase tracking-wider">
-                  Material Supplied
+                  Amount
                 </span>
               </div>
               <p className="text-2xl font-bold text-foreground">
@@ -680,7 +680,7 @@ export default function CustomerLedger() {
               <div className="flex items-center gap-2 text-muted-foreground mb-2">
                 <Banknote size={16} />
                 <span className="text-[10px] font-bold uppercase tracking-wider">
-                  Cash In (Paid)
+                  Cash In
                 </span>
               </div>
               <p className="text-2xl font-bold text-success-text">
@@ -714,16 +714,16 @@ export default function CustomerLedger() {
                           Particulars
                         </th>
                         <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider whitespace-nowrap text-right">
-                          <span className="block">Material Supplied</span>
-                          <span className="block text-[10px] font-medium normal-case tracking-normal">
-                            Sale amount
-                          </span>
+                          Quantity
                         </th>
                         <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider whitespace-nowrap text-right">
-                          <span className="block">Cash In (Paid)</span>
-                          <span className="block text-[10px] font-medium normal-case tracking-normal">
-                            Payment received
-                          </span>
+                          Rate
+                        </th>
+                        <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider whitespace-nowrap text-right">
+                          Amount
+                        </th>
+                        <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider whitespace-nowrap text-right">
+                          Cash In
                         </th>
                         <th className="px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider whitespace-nowrap text-right">
                           Running Balance
@@ -764,11 +764,6 @@ export default function CustomerLedger() {
                                       "--"}
                                 </span>
                               </div>
-                              {entry.entryType === "SALE" ? (
-                                <p className="text-xs text-muted-foreground mt-0.5">
-                                  Qty {Number(entry.quantity || 0)}
-                                </p>
-                              ) : null}
                               {entry.remarks ? (
                                 <p className="text-xs text-muted-foreground mt-0.5">
                                   {entry.remarks}
@@ -779,6 +774,18 @@ export default function CustomerLedger() {
                                   {entry.telephone}
                                 </p>
                               ) : null}
+                            </td>
+                            <td className="px-4 py-3 text-sm text-right font-mono whitespace-nowrap">
+                              {entry.entryType === "SALE"
+                                ? Number(entry.quantity || 0).toLocaleString()
+                                : "--"}
+                            </td>
+                            <td className="px-4 py-3 text-sm text-right font-mono whitespace-nowrap">
+                              {entry.entryType === "SALE" &&
+                              entry.rate != null &&
+                              Number(entry.rate) > 0
+                                ? formatMoney(Number(entry.rate))
+                                : "--"}
                             </td>
                             <td className="px-4 py-3 text-sm text-right font-mono font-semibold text-warning-text whitespace-nowrap">
                               {cashOutVal > 0 ? formatMoney(cashOutVal) : "--"}
