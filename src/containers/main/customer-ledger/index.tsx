@@ -764,10 +764,9 @@ export default function CustomerLedger() {
                                       "--"}
                                 </span>
                               </div>
-                              {entry.entryType === "SALE" && entry.rate != null ? (
+                              {entry.entryType === "SALE" ? (
                                 <p className="text-xs text-muted-foreground mt-0.5">
-                                  Qty {Number(entry.quantity || 0)} × Selling Price{" "}
-                                  {formatMoney(entry.rate)}
+                                  Qty {Number(entry.quantity || 0)}
                                 </p>
                               ) : null}
                               {entry.remarks ? (
