@@ -167,6 +167,7 @@ export default function SaleCreate() {
     CommerceEntryStatus.POSTED,
   );
   const editingDraft = isEditMode && isDraftEntry(entryStatus);
+  const editingPosted = isEditMode && !editingDraft;
 
   const {
     register,
@@ -234,11 +235,10 @@ export default function SaleCreate() {
     selectedCustomerType?.category === CustomerTypeCategory.CUSTOMER ||
     isWalkIn;
   const subtotal = computeSaleSubtotal(items || []);
-  const resolvedPayment = resolveSalePayment(
-    sourcePayment,
-    subtotal,
-    payment,
-  );
+  const resolvedPayment =
+    editingPosted && sourcePayment === CashOutPaymentSource.CREDIT
+      ? Math.min(Math.max(0, Number(payment) || 0), subtotal)
+      : resolveSalePayment(sourcePayment, subtotal, payment);
   const balance = computeSaleBalanceFromItems(items || [], resolvedPayment);
   const paymentIsLocked =
     sourcePayment === CashOutPaymentSource.CASH ||
@@ -404,13 +404,25 @@ export default function SaleCreate() {
     ) {
       return;
     }
+    // Posted credit sales keep amounts already collected through Cash In.
+    if (editingPosted && sourcePayment === CashOutPaymentSource.CREDIT) {
+      const collected = Math.min(Math.max(0, Number(payment) || 0), subtotal);
+      const current = Number(payment);
+      if (!Number.isFinite(current) || Math.abs(current - collected) > 0.001) {
+        setValue("payment", collected, {
+          shouldValidate: true,
+          shouldDirty: true,
+        });
+      }
+      return;
+    }
     const next = resolveSalePayment(sourcePayment, subtotal, payment);
     const current = Number(payment);
     if (!Number.isFinite(current) || Math.abs(current - next) > 0.001) {
       setValue("payment", next, { shouldValidate: true, shouldDirty: true });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sourcePayment, subtotal]);
+  }, [sourcePayment, subtotal, editingPosted]);
 
   /** `skuKey` = skuMapKey(productId, variantId) */
   const availableForProduct = (skuKey: string) => {
@@ -606,11 +618,14 @@ export default function SaleCreate() {
     }
 
     const saleSubtotal = computeSaleSubtotal(cleanedItems);
-    const paymentAmount = resolveSalePayment(
-      data.sourcePayment || CashOutPaymentSource.CASH,
-      saleSubtotal,
-      data.payment,
-    );
+    const paymentAmount =
+      editingPosted && data.sourcePayment === CashOutPaymentSource.CREDIT
+        ? Math.min(Math.max(0, Number(data.payment) || 0), saleSubtotal)
+        : resolveSalePayment(
+            data.sourcePayment || CashOutPaymentSource.CASH,
+            saleSubtotal,
+            data.payment,
+          );
 
     if (
       !isDraft &&
@@ -1237,7 +1252,9 @@ export default function SaleCreate() {
               <p className="mt-1 text-xs text-muted-foreground">
                 {sourcePayment === CashOutPaymentSource.CASH
                   ? "Cash sales auto-fill payment with the full subtotal."
-                  : "Credit sales set payment to 0; balance equals the subtotal."}
+                  : editingPosted
+                    ? "Posted credit sales keep amounts already collected through Cash In."
+                    : "Credit sales set payment to 0; balance equals the subtotal."}
               </p>
             ) : null}
             {errors.payment && (
